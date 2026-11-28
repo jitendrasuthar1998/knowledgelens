@@ -11,7 +11,8 @@ export interface RetrievedChunk extends DocumentChunk {
 export async function saveDocumentWithVectors(
   document: DocumentMetadata,
   chunks: DocumentChunk[],
-  embeddings: number[][]
+  embeddings: number[][],
+  userId: string
 ): Promise<void> {
   await initializeDatabase();
 
@@ -21,12 +22,13 @@ export async function saveDocumentWithVectors(
     );
   }
 
-  // 1. Insert document record
+  // 1. Insert document record scoped to userId
   await query(
     `
-    INSERT INTO documents (id, name, size, page_count, chunk_count, extracted_characters, uploaded_at)
-    VALUES ($1, $2, $3, $4, $5, $6, $7)
+    INSERT INTO documents (id, user_id, name, size, page_count, chunk_count, extracted_characters, uploaded_at)
+    VALUES ($1, $2::UUID, $3, $4, $5, $6, $7, $8)
     ON CONFLICT (id) DO UPDATE SET
+      user_id = EXCLUDED.user_id,
       name = EXCLUDED.name,
       size = EXCLUDED.size,
       page_count = EXCLUDED.page_count,
@@ -36,6 +38,7 @@ export async function saveDocumentWithVectors(
   `,
     [
       document.id,
+      userId,
       document.name,
       document.size,
       document.pageCount,
@@ -86,7 +89,8 @@ export async function searchSimilarChunks(
   queryEmbedding: number[],
   topK = 5,
   documentId?: string,
-  minSimilarity = 0
+  minSimilarity = 0,
+  userId?: string
 ): Promise<RetrievedChunk[]> {
   // Skip initializeDatabase() here — schema is already set up in Supabase.
   // Calling it on every RAG request causes DDL timeout on cold connections.
@@ -94,18 +98,20 @@ export async function searchSimilarChunks(
 
   const sql = `
     SELECT
-      id,
-      document_id AS "documentId",
-      document_name AS "documentName",
-      chunk_index AS "chunkIndex",
-      content,
-      page_number AS "pageNumber",
-      character_count AS "characterCount",
-      token_estimate AS "tokenEstimate",
-      1 - (embedding <=> $1::vector) AS "similarityScore"
-    FROM document_chunks
-    WHERE ($2::UUID IS NULL OR document_id = $2::UUID)
-    ORDER BY embedding <=> $1::vector
+      dc.id,
+      dc.document_id AS "documentId",
+      dc.document_name AS "documentName",
+      dc.chunk_index AS "chunkIndex",
+      dc.content,
+      dc.page_number AS "pageNumber",
+      dc.character_count AS "characterCount",
+      dc.token_estimate AS "tokenEstimate",
+      1 - (dc.embedding <=> $1::vector) AS "similarityScore"
+    FROM document_chunks dc
+    INNER JOIN documents d ON d.id = dc.document_id
+    WHERE ($2::UUID IS NULL OR dc.document_id = $2::UUID)
+      AND ($4::UUID IS NULL OR d.user_id = $4::UUID)
+    ORDER BY dc.embedding <=> $1::vector
     LIMIT $3;
   `;
 
@@ -119,30 +125,30 @@ export async function searchSimilarChunks(
     characterCount: number;
     tokenEstimate: number;
     similarityScore: string | number;
-  }>(sql, [vectorString, documentId || null, topK]);
+}> (sql, [vectorString, documentId || null, topK, userId || null]);
 
-  return result.rows
-    .map((row) => ({
-      ...row,
-      similarityScore: parseFloat(String(row.similarityScore)),
-    }))
-    .filter((chunk) => chunk.similarityScore >= minSimilarity);
+return result.rows
+  .map((row) => ({
+    ...row,
+    similarityScore: parseFloat(String(row.similarityScore)),
+  }))
+  .filter((chunk) => chunk.similarityScore >= minSimilarity);
 }
 
 /**
- * Lists all uploaded documents ordered by most recent first.
+ * Lists all uploaded documents for a specific user ordered by most recent first.
  */
-export async function listDocuments(): Promise<DocumentMetadata[]> {
-  const result = await query<{
-    id: string;
-    name: string;
-    size: number;
-    pageCount: number;
-    chunkCount: number;
-    extractedCharacters: number;
-    uploadedAt: Date | string;
-  }>(
-    `
+  export async function listDocuments(userId: string): Promise<DocumentMetadata[]> {
+    const result = await query<{
+      id: string;
+      name: string;
+      size: number;
+      pageCount: number;
+      chunkCount: number;
+      extractedCharacters: number;
+      uploadedAt: Date | string;
+    }>(
+      `
     SELECT
       id,
       name,
@@ -152,8 +158,10 @@ export async function listDocuments(): Promise<DocumentMetadata[]> {
       extracted_characters AS "extractedCharacters",
       uploaded_at AS "uploadedAt"
     FROM documents
+    WHERE user_id = $1::UUID
     ORDER BY uploaded_at DESC;
-    `
+        `,
+    [userId]
   );
 
   return result.rows.map((row) => ({
@@ -166,10 +174,11 @@ export async function listDocuments(): Promise<DocumentMetadata[]> {
 }
 
 /**
- * Retrieves a single document's metadata by ID.
+ * Retrieves a single document's metadata by ID, enforcing user_id ownership.
  */
 export async function getDocumentById(
-  documentId: string
+  documentId: string,
+  userId: string
 ): Promise<DocumentMetadata | null> {
   const result = await query<{
     id: string;
@@ -190,9 +199,9 @@ export async function getDocumentById(
       extracted_characters AS "extractedCharacters",
       uploaded_at AS "uploadedAt"
     FROM documents
-    WHERE id = $1::UUID;
+    WHERE id = $1::UUID AND user_id = $2:: UUID;
     `,
-    [documentId]
+    [documentId, userId]
   );
 
   if (result.rows.length === 0) return null;
@@ -208,41 +217,46 @@ export async function getDocumentById(
 }
 
 /**
- * Retrieves all chunks for a document ordered by chunk_index.
+ * Retrieves all chunks for a user-owned document ordered by chunk_index.
  */
 export async function getDocumentChunks(
-  documentId: string
+  documentId: string,
+  userId: string
 ): Promise<DocumentChunk[]> {
   const result = await query<DocumentChunk>(
     `
     SELECT
-      id,
-      document_id AS "documentId",
-      document_name AS "documentName",
-      chunk_index AS "chunkIndex",
-      content,
-      page_number AS "pageNumber",
-      character_count AS "characterCount",
-      token_estimate AS "tokenEstimate"
-    FROM document_chunks
-    WHERE document_id = $1::UUID
-    ORDER BY chunk_index ASC;
+    dc.id,
+      dc.document_id AS "documentId",
+        dc.document_name AS "documentName",
+          dc.chunk_index AS "chunkIndex",
+            dc.content,
+            dc.page_number AS "pageNumber",
+              dc.character_count AS "characterCount",
+                dc.token_estimate AS "tokenEstimate"
+    FROM document_chunks dc
+    INNER JOIN documents d ON d.id = dc.document_id
+    WHERE dc.document_id = $1::UUID AND d.user_id = $2:: UUID
+    ORDER BY dc.chunk_index ASC;
     `,
-    [documentId]
+    [documentId, userId]
   );
 
   return result.rows;
 }
 
 /**
- * Deletes a document and cascades deletion of its vector chunks.
- * Returns true if a document was deleted, false if not found.
+ * Deletes a user-owned document and cascades deletion of its vector chunks.
+ * Returns true if a document was deleted, false if not found or not owned.
  */
-  export async function deleteDocument(documentId: string): Promise<boolean> {
-    const result = await query<{ id: string }>(
-      "DELETE FROM documents WHERE id = $1::UUID RETURNING id",
-      [documentId]
-    );
-    return result.rows.length > 0;
-  }
+export async function deleteDocument(
+  documentId: string,
+  userId: string
+): Promise<boolean> {
+  const result = await query<{ id: string }>(
+    "DELETE FROM documents WHERE id = $1::UUID AND user_id = $2::UUID RETURNING id",
+    [documentId, userId]
+  );
+  return result.rows.length > 0;
+}
 

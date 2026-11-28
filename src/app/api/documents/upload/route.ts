@@ -4,6 +4,7 @@ import { extractPdfText } from "@/lib/pdf/extractor";
 import { chunkDocumentPages } from "@/lib/ai/chunking";
 import { generateBatchEmbeddings } from "@/lib/ai/embeddings";
 import { saveDocumentWithVectors } from "@/lib/db/documents";
+import { requireAuth, UnauthorizedError } from "@/lib/auth/session";
 import {
   DocumentMetadata,
   DocumentUploadResponse,
@@ -12,6 +13,8 @@ import {
 
 export async function POST(req: NextRequest) {
   try {
+    const user = await requireAuth();
+
     // 1. Parse Multipart Form Data
     let formData: FormData;
     try {
@@ -103,7 +106,12 @@ export async function POST(req: NextRequest) {
       try {
         const chunkTexts = chunks.map((c) => c.content);
         const embeddings = await generateBatchEmbeddings(chunkTexts);
-        await saveDocumentWithVectors(documentMetadata, chunks, embeddings);
+        await saveDocumentWithVectors(
+          documentMetadata,
+          chunks,
+          embeddings,
+          user.id
+        );
       } catch (dbErr: unknown) {
         console.error("Vector storage warning:", dbErr);
         // Continue and return chunks even if vector persistence warning occurs
@@ -118,6 +126,18 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json(responsePayload, { status: 200 });
   } catch (error: unknown) {
+    if (error instanceof UnauthorizedError) {
+      return NextResponse.json<DocumentUploadError>(
+        {
+          success: false,
+          error: "Unauthorized",
+          message: error.message,
+          statusCode: 401,
+        },
+        { status: 401 }
+      );
+    }
+
     const err = error as Error;
     const message = err.message || "Failed to process document upload.";
 

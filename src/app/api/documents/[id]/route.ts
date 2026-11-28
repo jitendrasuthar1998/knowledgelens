@@ -5,6 +5,7 @@ import {
   getDocumentChunks,
   deleteDocument,
 } from "@/lib/db/documents";
+import { requireAuth, UnauthorizedError } from "@/lib/auth/session";
 
 const uuidSchema = z.string().uuid();
 
@@ -12,124 +13,147 @@ export async function GET(
   _req: NextRequest,
   ctx: { params: Promise<{ id: string }> }
 ) {
-  const { id } = await ctx.params;
-
-  if (!uuidSchema.safeParse(id).success) {
-    return NextResponse.json(
-      {
-        success: false,
-        error: "Bad Request",
-        message: "Invalid document ID format.",
-      },
-      { status: 400 }
-    );
-  }
-
-  if (!process.env.DATABASE_URL) {
-    return NextResponse.json(
-      {
-        success: false,
-        error: "Service Unavailable",
-        message: "Database is not configured.",
-      },
-      { status: 503 }
-    );
-  }
-
   try {
-    const [document, chunks] = await Promise.all([
-      getDocumentById(id),
-      getDocumentChunks(id),
-    ]);
+    const user = await requireAuth();
+    const { id } = await ctx.params;
 
-    if (!document) {
+    if (!uuidSchema.safeParse(id).success) {
       return NextResponse.json(
         {
           success: false,
-          error: "Not Found",
-          message: "Document not found.",
+          error: "Bad Request",
+          message: "Invalid document ID format.",
         },
-        { status: 404 }
+        { status: 400 }
       );
     }
 
-    return NextResponse.json(
-      { success: true, document, chunks },
-      { status: 200 }
-    );
-  } catch (error: unknown) {
-    const message =
-      error instanceof Error ? error.message : "Failed to fetch document.";
-    console.error("GET /api/documents/[id] error:", error);
-    return NextResponse.json(
-      {
-        success: false,
-        error: "Internal Server Error",
-        message,
-      },
-      { status: 500 }
-    );
+    if (!process.env.DATABASE_URL) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Service Unavailable",
+          message: "Database is not configured.",
+        },
+        { status: 503 }
+      );
+    }
+
+      const [document, chunks] = await Promise.all([
+        getDocumentById(id, user.id),
+        getDocumentChunks(id, user.id),
+      ]);
+
+      if (!document) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Not Found",
+            message: "Document not found.",
+          },
+          { status: 404 }
+        );
+      }
+
+      return NextResponse.json(
+        { success: true, document, chunks },
+        { status: 200 }
+      );
+    } catch (error: unknown) {
+      if (error instanceof UnauthorizedError) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Unauthorized",
+            message: error.message,
+          },
+          { status: 401 }
+        );
+      }
+
+      const message =
+        error instanceof Error ? error.message : "Failed to fetch document.";
+      console.error("GET /api/documents/[id] error:", error);
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Internal Server Error",
+          message,
+        },
+        { status: 500 }
+      );
+    }
   }
-}
 
 export async function DELETE(
-  _req: NextRequest,
-  ctx: { params: Promise<{ id: string }> }
-) {
-  const { id } = await ctx.params;
+    _req: NextRequest,
+    ctx: { params: Promise<{ id: string }> }
+  ) {
+    try {
+      const user = await requireAuth();
+      const { id } = await ctx.params;
 
-  if (!uuidSchema.safeParse(id).success) {
-    return NextResponse.json(
-      {
-        success: false,
-        error: "Bad Request",
-        message: "Invalid document ID format.",
-      },
-      { status: 400 }
-    );
-  }
+      if (!uuidSchema.safeParse(id).success) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Bad Request",
+            message: "Invalid document ID format.",
+          },
+          { status: 400 }
+        );
+      }
 
-  if (!process.env.DATABASE_URL) {
-    return NextResponse.json(
-      {
-        success: false,
-        error: "Service Unavailable",
-        message: "Database is not configured.",
-      },
-      { status: 503 }
-    );
-  }
+      if (!process.env.DATABASE_URL) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Service Unavailable",
+            message: "Database is not configured.",
+          },
+          { status: 503 }
+        );
+      }
 
-  try {
-    const deleted = await deleteDocument(id);
+        const deleted = await deleteDocument(id, user.id);
 
-    if (!deleted) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: "Not Found",
-          message: "Document not found.",
-        },
-        { status: 404 }
-      );
+        if (!deleted) {
+          return NextResponse.json(
+            {
+              success: false,
+              error: "Not Found",
+              message: "Document not found.",
+            },
+            { status: 404 }
+          );
+        }
+
+        return NextResponse.json(
+          { success: true, deletedId: id },
+          { status: 200 }
+        );
+      } catch (error: unknown) {
+        if (error instanceof UnauthorizedError) {
+          return NextResponse.json(
+            {
+              success: false,
+              error: "Unauthorized",
+              message: error.message,
+            },
+            { status: 401 }
+          );
+        }
+
+        const message =
+          error instanceof Error ? error.message : "Failed to delete document.";
+        console.error("DELETE /api/documents/[id] error:", error);
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Internal Server Error",
+            message,
+          },
+          { status: 500 }
+        );
+      }
     }
-
-    return NextResponse.json(
-      { success: true, deletedId: id },
-      { status: 200 }
-    );
-  } catch (error: unknown) {
-    const message =
-      error instanceof Error ? error.message : "Failed to delete document.";
-    console.error("DELETE /api/documents/[id] error:", error);
-    return NextResponse.json(
-      {
-        success: false,
-        error: "Internal Server Error",
-        message,
-      },
-      { status: 500 }
-    );
-  }
-}
-

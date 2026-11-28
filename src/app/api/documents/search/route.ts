@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { generateEmbedding } from "@/lib/ai/embeddings";
 import { searchSimilarChunks } from "@/lib/db/documents";
+import { requireAuth, UnauthorizedError } from "@/lib/auth/session";
 
 const searchRequestSchema = z.object({
   query: z
@@ -26,6 +27,8 @@ const searchRequestSchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
+    const user = await requireAuth();
+
     let rawBody: unknown;
     try {
       rawBody = await req.json();
@@ -75,8 +78,14 @@ export async function POST(req: NextRequest) {
     // 1. Generate 768-dimensional embedding for user query
     const queryEmbedding = await generateEmbedding(query);
 
-    // 2. Perform Cosine Similarity Vector Retrieval in pgvector
-    const results = await searchSimilarChunks(queryEmbedding, topK, documentId);
+    // 2. Perform Cosine Similarity Vector Retrieval in pgvector (user-scoped)
+    const results = await searchSimilarChunks(
+      queryEmbedding,
+      topK,
+      documentId,
+      0,
+      user.id
+    );
 
     return NextResponse.json(
       {
@@ -88,6 +97,18 @@ export async function POST(req: NextRequest) {
       { status: 200 }
     );
   } catch (error: unknown) {
+    if (error instanceof UnauthorizedError) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Unauthorized",
+          message: error.message,
+          statusCode: 401,
+        },
+        { status: 401 }
+      );
+    }
+
     const err = error as Error;
     const message = err.message || "Failed to execute vector search.";
 

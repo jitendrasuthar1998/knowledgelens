@@ -1,26 +1,42 @@
 import { NextResponse } from "next/server";
 import { listDocuments } from "@/lib/db/documents";
+import { requireAuth, UnauthorizedError } from "@/lib/auth/session";
 
 export async function GET() {
-  if (!process.env.DATABASE_URL) {
-    return NextResponse.json({ success: true, documents: [] }, { status: 200 });
-  }
-
   try {
-    const documents = await listDocuments();
-    return NextResponse.json({ success: true, documents }, { status: 200 });
-  } catch (error: unknown) {
-    const message =
-      error instanceof Error ? error.message : "Failed to list documents.";
-    console.error("GET /api/documents error:", error);
-    return NextResponse.json(
-      {
-        success: false,
-        error: "Internal Server Error",
-        message,
-      },
-      { status: 500 }
-    );
-  }
-}
+    const user = await requireAuth();
 
+      if (!process.env.DATABASE_URL) {
+        return NextResponse.json(
+          { success: true, documents: [] },
+          { status: 200 }
+        );
+      }
+
+      const documents = await listDocuments(user.id);
+      return NextResponse.json({ success: true, documents }, { status: 200 });
+    } catch (error: unknown) {
+      if (error instanceof UnauthorizedError) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Unauthorized",
+            message: error.message,
+          },
+          { status: 401 }
+        );
+      }
+
+      const message =
+        error instanceof Error ? error.message : "Failed to list documents.";
+      console.error("GET /api/documents error:", error);
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Internal Server Error",
+          message,
+        },
+        { status: 500 }
+      );
+    }
+  }
