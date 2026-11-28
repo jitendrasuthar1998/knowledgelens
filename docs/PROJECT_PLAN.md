@@ -16,11 +16,11 @@
 | **Phase 4** | Embeddings & Vector Search (pgvector integration, cosine similarity retrieval) | **DONE** |
 | **Phase 5** | Complete Grounded RAG Pipeline (augmented prompts, citations, source inspector) | **DONE** |
 | **Phase 6** | Hallucination Mitigation & Reliability (abstention, injection defense, eval suite) | **DONE** |
-| **Phase 7** | Production Polish & Multi-Doc Management (persistence, caching, optimizations) | Pending |
+| **Phase 7** | Production Polish & Multi-Doc Management (persistence, caching, optimizations) | **DONE** |
 
 ---
 
-## Current Status: Phase 6 Completed (Hallucination Mitigation & Reliability)
+## Current Status: Phase 7 Completed (Production Ready)
 
 ### Completed Milestones:
 - [x] **Phase 0: Architecture & Tooling Baseline**
@@ -61,15 +61,16 @@
 
 ---
 
-## Phase 7 Roadmap & Implementation Steps (Next)
+## Phase 7 Roadmap & Implementation Steps (Completed)
 - [x] **Step 7.1: Multi-Document Management & Listing API**
   - Endpoint `GET /api/documents` to retrieve all uploaded documents from PostgreSQL.
   - Endpoint `GET /api/documents/[id]` and `DELETE /api/documents/[id]` for loading chunks and deleting documents with cascading vector chunk cleanup.
   - UI document switcher in navigation / drawer to select the active document for RAG without re-uploading.
-- [ ] **Step 7.2: Local Storage / Session History Persistence**
-  - Persist conversation messages in `localStorage` so refreshing the page doesn't wipe the chat.
-  - Clear conversation button that resets both memory state and storage.
-- [ ] **Step 7.3: Production Polish, Performance & Mobile Responsiveness**
-  - Latency optimization: query embedding caching for repeated questions.
-  - Polish responsive layouts across mobile, tablet, and desktop viewports.
-  - Final end-to-end lint, type-check, and interview prep wrap-up.
+- [x] **Step 7.2: Cross-Device Auth & Conversation Persistence (Upgraded from localStorage)**
+  - Custom JWT + `httpOnly` cookie authentication (`users` table, `bcryptjs`, `jose`, `/login`, `/signup`).
+  - Document-scoped PostgreSQL `conversations` & `messages` tables with `GET/POST /api/conversations` and `GET/DELETE /api/conversations/[id]`.
+  - ChatGPT/Gemini light theme UI with Markdown formatting (`MarkdownContent`) and collapsible conversation sidebar.
+- [x] **Step 7.3: Production Polish, Performance & Mobile Responsiveness**
+  - Latency optimization: in-memory LRU/TTL query embedding cache in `src/lib/ai/embeddings.ts`.
+  - Polish responsive layouts (`100dvh`, mobile nav/header compactness) across mobile, tablet, and desktop viewports.
+  - Final end-to-end lint, type-check, production build, and documentation wrap-up.

@@ -3,6 +3,44 @@ import { GoogleGenAI } from "@google/genai";
 const EMBEDDING_MODEL = process.env.GEMINI_EMBEDDING_MODEL || "gemini-embedding-001";
 export const VECTOR_DIMENSION = 768; // Matryoshka output dimensionality
 
+const MAX_EMBEDDING_CACHE_SIZE = 200;
+const EMBEDDING_CACHE_TTL_MS = 1000 * 60 * 30; // 30 minutes
+
+interface CachedEmbedding {
+  values: number[];
+  expiresAt: number;
+}
+
+const embeddingCache = new Map<string, CachedEmbedding>();
+
+function getCachedEmbedding(key: string): number[] | null {
+  const entry = embeddingCache.get(key);
+  if (!entry) return null;
+
+  if (Date.now() > entry.expiresAt) {
+    embeddingCache.delete(key);
+    return null;
+  }
+
+  // Promote to most-recently-used
+  embeddingCache.delete(key);
+  embeddingCache.set(key, entry);
+  return entry.values;
+}
+
+function setCachedEmbedding(key: string, values: number[]): void {
+  if (embeddingCache.size >= MAX_EMBEDDING_CACHE_SIZE) {
+    const oldestKey = embeddingCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      embeddingCache.delete(oldestKey);
+    }
+  }
+  embeddingCache.set(key, {
+    values,
+    expiresAt: Date.now() + EMBEDDING_CACHE_TTL_MS,
+  });
+}
+
 function getGeminiClient(): GoogleGenAI {
   const apiKey = process.env.GEMINI_API_KEY;
 
@@ -24,6 +62,12 @@ export async function generateEmbedding(text: string): Promise<number[]> {
     throw new Error("Cannot generate embedding for an empty string.");
   }
 
+  const cacheKey = trimmed.replace(/\s+/g, " ");
+  const cached = getCachedEmbedding(cacheKey);
+  if (cached) {
+    return cached;
+  }
+
   const ai = getGeminiClient();
 
   try {
@@ -41,6 +85,7 @@ export async function generateEmbedding(text: string): Promise<number[]> {
       throw new Error("Gemini API returned an empty embedding vector.");
     }
 
+    setCachedEmbedding(cacheKey, values);
     return values;
   } catch (error: unknown) {
     const err = error as { status?: number; message?: string };
