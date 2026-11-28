@@ -62,10 +62,10 @@
 ---
 
 ## Phase 7 Roadmap & Implementation Steps (Next)
-- [ ] **Step 7.1: Multi-Document Management & Listing API**
+- [x] **Step 7.1: Multi-Document Management & Listing API**
   - Endpoint `GET /api/documents` to retrieve all uploaded documents from PostgreSQL.
+  - Endpoint `GET /api/documents/[id]` and `DELETE /api/documents/[id]` for loading chunks and deleting documents with cascading vector chunk cleanup.
   - UI document switcher in navigation / drawer to select the active document for RAG without re-uploading.
-  - Delete document functionality with cascading vector chunk cleanup.
 - [ ] **Step 7.2: Local Storage / Session History Persistence**
   - Persist conversation messages in `localStorage` so refreshing the page doesn't wipe the chat.
   - Clear conversation button that resets both memory state and storage.

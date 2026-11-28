@@ -60,11 +60,11 @@ export function ChunkInspector({
 
           <button
             onClick={onRemoveDocument}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors"
-            title="Remove document from session"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-amber-400 hover:bg-amber-500/10 transition-colors"
+            title="Deselect active document from chat"
           >
             <Trash2 className="w-3.5 h-3.5" />
-            <span>Remove</span>
+            <span>Deselect</span>
           </button>
         </div>
 
@@ -164,9 +164,8 @@ export function ChunkInspector({
 
                 {/* Chunk Passage Content */}
                 <div
-                  className={`text-slate-300 leading-relaxed font-sans text-xs bg-slate-950/60 p-2.5 rounded-lg border border-slate-800/60 ${
-                    !isExpanded ? "line-clamp-2" : ""
-                  }`}
+                  className={`text-slate-300 leading-relaxed font-sans text-xs bg-slate-950/60 p-2.5 rounded-lg border border-slate-800/60 ${!isExpanded ? "line-clamp-2" : ""
+                    }`}
                 >
                   {chunk.content}
                 </div>

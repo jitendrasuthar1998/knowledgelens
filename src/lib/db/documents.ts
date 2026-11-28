@@ -130,9 +130,119 @@ export async function searchSimilarChunks(
 }
 
 /**
- * Deletes a document and cascades deletion of its vector chunks.
+ * Lists all uploaded documents ordered by most recent first.
  */
-export async function deleteDocument(documentId: string): Promise<void> {
-  await query("DELETE FROM documents WHERE id = $1", [documentId]);
+export async function listDocuments(): Promise<DocumentMetadata[]> {
+  const result = await query<{
+    id: string;
+    name: string;
+    size: number;
+    pageCount: number;
+    chunkCount: number;
+    extractedCharacters: number;
+    uploadedAt: Date | string;
+  }>(
+    `
+    SELECT
+      id,
+      name,
+      size,
+      page_count AS "pageCount",
+      chunk_count AS "chunkCount",
+      extracted_characters AS "extractedCharacters",
+      uploaded_at AS "uploadedAt"
+    FROM documents
+    ORDER BY uploaded_at DESC;
+    `
+  );
+
+  return result.rows.map((row) => ({
+    ...row,
+    uploadedAt:
+      row.uploadedAt instanceof Date
+        ? row.uploadedAt.toISOString()
+        : String(row.uploadedAt),
+  }));
 }
+
+/**
+ * Retrieves a single document's metadata by ID.
+ */
+export async function getDocumentById(
+  documentId: string
+): Promise<DocumentMetadata | null> {
+  const result = await query<{
+    id: string;
+    name: string;
+    size: number;
+    pageCount: number;
+    chunkCount: number;
+    extractedCharacters: number;
+    uploadedAt: Date | string;
+  }>(
+    `
+    SELECT
+      id,
+      name,
+      size,
+      page_count AS "pageCount",
+      chunk_count AS "chunkCount",
+      extracted_characters AS "extractedCharacters",
+      uploaded_at AS "uploadedAt"
+    FROM documents
+    WHERE id = $1::UUID;
+    `,
+    [documentId]
+  );
+
+  if (result.rows.length === 0) return null;
+
+  const row = result.rows[0];
+  return {
+    ...row,
+    uploadedAt:
+      row.uploadedAt instanceof Date
+        ? row.uploadedAt.toISOString()
+        : String(row.uploadedAt),
+  };
+}
+
+/**
+ * Retrieves all chunks for a document ordered by chunk_index.
+ */
+export async function getDocumentChunks(
+  documentId: string
+): Promise<DocumentChunk[]> {
+  const result = await query<DocumentChunk>(
+    `
+    SELECT
+      id,
+      document_id AS "documentId",
+      document_name AS "documentName",
+      chunk_index AS "chunkIndex",
+      content,
+      page_number AS "pageNumber",
+      character_count AS "characterCount",
+      token_estimate AS "tokenEstimate"
+    FROM document_chunks
+    WHERE document_id = $1::UUID
+    ORDER BY chunk_index ASC;
+    `,
+    [documentId]
+  );
+
+  return result.rows;
+}
+
+/**
+ * Deletes a document and cascades deletion of its vector chunks.
+ * Returns true if a document was deleted, false if not found.
+ */
+  export async function deleteDocument(documentId: string): Promise<boolean> {
+    const result = await query<{ id: string }>(
+      "DELETE FROM documents WHERE id = $1::UUID RETURNING id",
+      [documentId]
+    );
+    return result.rows.length > 0;
+  }
 
