@@ -1,11 +1,21 @@
--- KnowledgeLens Vector Database Schema (PostgreSQL + pgvector)
+-- KnowledgeLens Vector & Auth Database Schema (PostgreSQL + pgvector)
 
 -- 1. Enable pgvector extension
 CREATE EXTENSION IF NOT EXISTS vector;
 
--- 2. Documents Metadata Table
+-- 2. Users Table (Custom Auth)
+CREATE TABLE IF NOT EXISTS users (
+  id UUID PRIMARY KEY,
+  name TEXT NOT NULL,
+  email TEXT NOT NULL UNIQUE,
+  password_hash TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 3. Documents Metadata Table
 CREATE TABLE IF NOT EXISTS documents (
   id UUID PRIMARY KEY,
+  user_id UUID REFERENCES users(id) ON DELETE CASCADE,
   name TEXT NOT NULL,
   size INTEGER NOT NULL,
   page_count INTEGER NOT NULL,
@@ -14,7 +24,12 @@ CREATE TABLE IF NOT EXISTS documents (
   uploaded_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- 3. Document Chunks Table with Vector(768) Column
+ALTER TABLE documents
+  ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES users(id) ON DELETE CASCADE;
+
+CREATE INDEX IF NOT EXISTS documents_user_id_idx ON documents(user_id);
+
+-- 4. Document Chunks Table with Vector(768) Column
 CREATE TABLE IF NOT EXISTS document_chunks (
   id UUID PRIMARY KEY,
   document_id UUID NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
@@ -28,8 +43,32 @@ CREATE TABLE IF NOT EXISTS document_chunks (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- 4. Fast Approximate Nearest Neighbor (ANN) HNSW Index for Cosine Distance (<=>)
+-- 5. Fast Approximate Nearest Neighbor (ANN) HNSW Index for Cosine Distance (<=>)
 CREATE INDEX IF NOT EXISTS document_chunks_embedding_hnsw_idx
 ON document_chunks
 USING hnsw (embedding vector_cosine_ops);
 
+-- 6. Conversations Table (Cross-Device Chat History)
+CREATE TABLE IF NOT EXISTS conversations (
+  id UUID PRIMARY KEY,
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  document_id UUID REFERENCES documents(id) ON DELETE SET NULL,
+  title TEXT NOT NULL DEFAULT 'New Chat',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS conversations_user_id_idx
+ON conversations(user_id, updated_at DESC);
+
+-- 7. Messages Table
+CREATE TABLE IF NOT EXISTS messages (
+  id UUID PRIMARY KEY,
+  conversation_id UUID NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+  role TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
+  content TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS messages_conversation_id_idx
+ON messages(conversation_id, created_at ASC);
