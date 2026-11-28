@@ -4,6 +4,7 @@ import React from "react";
 import { ChatMessage } from "@/types/chat";
 import { Sparkles, User, BookOpen, FileText } from "lucide-react";
 import { parseCitations, ParsedCitation } from "@/lib/ai/rag";
+import { MarkdownContent } from "./MarkdownContent";
 
 interface MessageBubbleProps {
   message: ChatMessage;
@@ -79,7 +80,11 @@ function stripCitationMarkers(text: string): string {
                   : "bg-white text-slate-800 pt-1 max-w-[90%]"
                 }`}
             >
-              <div className="whitespace-pre-wrap break-words">{displayText}</div>
+              {isUser ? (
+                <div className="whitespace-pre-wrap break-words">{displayText}</div>
+              ) : (
+                <MarkdownContent content={displayText} />
+              )}
 
               {/* Timestamp */}
               <div
