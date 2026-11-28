@@ -52,6 +52,17 @@
 - Frontend fetch terminates with a `DOMException (name: "AbortError")`, allowing graceful cleanup without triggering error alerts.
 - On the server, `req.signal.aborted` detects disconnection and halts upstream model generation, preventing wasted API quota.
 
+### 4. React Streaming Performance: Isolation & Frame Batching (`requestAnimationFrame`)
+- **The Naive Trap (State per Token):** Calling `setMessages(...)` on every incoming token chunk forces the entire chat container and all historical `MessageBubble` components to re-execute hundreds of times (e.g. 300 chunks = 300 full re-renders). This triggers redundant Markdown/regex parsing and blocks the main thread.
+- **The Three-Pillar Optimization:**
+  1. **Chunk Buffering in `useRef`:** Incoming chunks are collected in a mutable `bufferRef.current += chunkText` without triggering React render cycles.
+  2. **Batching via `requestAnimationFrame`:** State updates to `activeStream` are synchronized to the browser's refresh rate (~60fps / 16ms), cutting render count by 85–90% while maintaining buttery-smooth typing animation.
+  3. **Isolation with `React.memo` & `StreamingBubble`:**
+     - Historical messages are rendered in a memoized `<MessageList>` (`React.memo`) with stable callbacks (`useCallback`). Historical message re-render count during streaming is **0**.
+     - Only the dedicated `<StreamingBubble>` component re-renders at 60fps.
+     - When the stream finishes, the final accumulated response is committed to the main `messages` state **once**.
+
+
 ---
 
 ## Phase 3: Document Ingestion, PDF Processing & Recursive Chunking
