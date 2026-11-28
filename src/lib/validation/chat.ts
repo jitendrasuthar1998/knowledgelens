@@ -21,6 +21,11 @@ export const chatRequestSchema = z.object({
     .string()
     .uuid("documentId must be a valid UUID.")
     .optional(),
+  // Optional: When chatting inside a persisted conversation, save messages to PostgreSQL
+  conversationId: z
+    .string()
+    .uuid("conversationId must be a valid UUID.")
+    .optional(),
 }).refine(
   (data) => {
     const lastMsg = data.messages[data.messages.length - 1];

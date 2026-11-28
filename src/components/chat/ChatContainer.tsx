@@ -21,14 +21,24 @@ interface ChatContainerProps {
   activeDocument?: DocumentMetadata | null;
   chunks?: DocumentChunk[];
   onOpenDocumentDrawer?: () => void;
+  conversationId?: string | null;
+  initialMessages?: ChatMessage[];
+  onEnsureConversation?: (firstUserPrompt: string) => Promise<string | null>;
+  onClearConversation?: () => Promise<void> | void;
+  isAuthenticated?: boolean;
 }
 
 export function ChatContainer({
   activeDocument,
   chunks = [],
   onOpenDocumentDrawer,
+  conversationId = null,
+  initialMessages = [],
+  onEnsureConversation,
+  onClearConversation,
+  isAuthenticated = false,
 }: ChatContainerProps) {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
   const [activeStream, setActiveStream] = useState("");
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -101,6 +111,11 @@ export function ChatContainer({
     const assistantMsgId = crypto.randomUUID();
 
     try {
+      let resolvedConversationId = conversationId;
+      if (!resolvedConversationId && isAuthenticated && onEnsureConversation) {
+        resolvedConversationId = await onEnsureConversation(trimmedInput);
+      }
+
       const payload = {
         messages: updatedMessages.map(({ role, content }) => ({
           role,
@@ -108,6 +123,10 @@ export function ChatContainer({
         })),
         // Pass document ID when a document is loaded for RAG retrieval
         ...(activeDocument?.id ? { documentId: activeDocument.id } : {}),
+        // Pass conversation ID so server persists both user & assistant messages
+        ...(resolvedConversationId
+          ? { conversationId: resolvedConversationId }
+          : {}),
       };
 
       const response = await fetch("/api/chat", {
@@ -217,12 +236,15 @@ export function ChatContainer({
     }
   };
 
-  const handleClearChat = () => {
+  const handleClearChat = async () => {
     if (isStreaming) {
       handleStopGeneration();
     }
     setMessages([]);
     setError(null);
+    if (onClearConversation) {
+      await onClearConversation();
+    }
   };
 
   const handlePromptClick = (prompt: string) => {
