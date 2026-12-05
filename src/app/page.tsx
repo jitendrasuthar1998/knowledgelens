@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ChatContainer } from "@/components/chat/ChatContainer";
 import { ConversationSidebar } from "@/components/chat/ConversationSidebar";
 import { DocumentDrawer } from "@/components/documents/DocumentDrawer";
+import { LandingPage } from "@/components/landing/LandingPage";
 import { ChatMessage } from "@/types/chat";
 import { ConversationSummary } from "@/lib/db/conversations";
 import {
@@ -335,6 +336,18 @@ export default function Home() {
   const visibleConversations = conversations.filter((c) =>
     activeDocument ? c.documentId === activeDocument.id : c.documentId === null
   );
+
+  if (isLoadingAuth) {
+    return (
+      <div className="h-[100dvh] bg-white flex items-center justify-center">
+        <Loader2 className="w-5 h-5 animate-spin text-zinc-400" />
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <LandingPage />;
+  }
 
   return (
     <div className="h-[100dvh] overflow-hidden bg-white text-zinc-900 flex flex-col">
