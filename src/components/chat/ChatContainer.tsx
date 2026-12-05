@@ -8,7 +8,7 @@ import { MessageList } from "./MessageList";
 import { StreamingBubble } from "./StreamingBubble";
 import { SourceInspector } from "./SourceInspector";
 import { ChatInput } from "./ChatInput";
-import { Sparkles, AlertCircle, Trash2, Bot, Info, FileText, Upload } from "lucide-react";
+import { AlertCircle, Trash2, FileText, Paperclip } from "lucide-react";
 
 const SUGGESTED_PROMPTS = [
   "Explain how RAG (Retrieval-Augmented Generation) works in simple terms.",
@@ -252,178 +252,138 @@ export function ChatContainer({
   };
 
   return (
-      <div className="flex flex-col h-[calc(100dvh-3.5rem)] max-w-5xl mx-auto w-full bg-white">
-        {/* Sub-header bar */}
-        <header className="flex items-center justify-between px-4 sm:px-6 py-2.5 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-full bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-600">
-              <Sparkles className="w-4 h-4" />
-            </div>
-            <div>
-              <h2 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
-                KnowledgeLens Chat
-                <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium">
-                  Grounded RAG
-                </span>
-              </h2>
-              <p className="text-xs text-slate-500 hidden sm:block">
-                Grounded answers with verifiable citations — click any source card to inspect
+    <div className="flex flex-col h-[calc(100dvh-3rem)] w-full bg-white">
+      {/* Subtle context strip only when a document is active or messages exist */}
+      {(activeDocument || messages.length > 0) && (
+        <div className="flex items-center justify-between px-4 sm:px-6 py-2 border-b border-zinc-100 max-w-3xl mx-auto w-full">
+          {activeDocument ? (
+            <button
+              onClick={onOpenDocumentDrawer}
+              className="inline-flex items-center gap-1.5 text-xs text-zinc-600 hover:text-zinc-900 transition-colors cursor-pointer"
+              title="Inspect document"
+            >
+              <FileText className="w-3.5 h-3.5 text-zinc-400" />
+              <span className="max-w-[200px] truncate font-medium">
+                {activeDocument.name}
+              </span>
+              <span className="text-zinc-400">· {activeDocument.pageCount}p</span>
+            </button>
+          ) : (
+            <button
+              onClick={onOpenDocumentDrawer}
+              className="inline-flex items-center gap-1.5 text-xs text-zinc-500 hover:text-zinc-900 transition-colors cursor-pointer"
+            >
+              <Paperclip className="w-3.5 h-3.5" />
+              <span>Attach PDF</span>
+            </button>
+          )}
+
+          {messages.length > 0 && (
+            <button
+              onClick={handleClearChat}
+              disabled={isLoading || isStreaming}
+              className="inline-flex items-center gap-1 text-xs text-zinc-400 hover:text-red-600 transition-colors disabled:opacity-50 cursor-pointer"
+              title="Clear conversation"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Clear</span>
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Message Feed Area */}
+      <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-6 space-y-6">
+        {messages.length === 0 && (
+          <div className="flex flex-col items-center justify-center h-full max-w-2xl mx-auto text-center space-y-6 py-10">
+            <div className="space-y-1.5">
+              <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-zinc-900">
+                {activeDocument
+                  ? `Ask about ${activeDocument.name}`
+                  : "What would you like to know?"}
+              </h1>
+              <p className="text-sm text-zinc-500">
+                {activeDocument
+                  ? "Answers are grounded in this document with page citations."
+                  : "Start a conversation or attach a PDF from the top bar."}
               </p>
             </div>
-          </div>
 
-          <div className="flex items-center gap-2">
-            {activeDocument ? (
-              <button
-                onClick={onOpenDocumentDrawer}
-                className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium text-blue-700 bg-blue-50 border border-blue-200 hover:bg-blue-100/70 transition-colors cursor-pointer"
-                title="View extracted chunks & document metadata"
-              >
-                <FileText className="w-3.5 h-3.5 text-blue-600" />
-                <span className="max-w-[140px] truncate">{activeDocument.name}</span>
-                <span className="text-[10px] bg-blue-100 text-blue-800 px-1.5 py-0.5 rounded-full font-mono">
-                  {activeDocument.chunkCount} chunks
-                </span>
-              </button>
-            ) : (
-              <button
-                onClick={onOpenDocumentDrawer}
-                className="hidden sm:flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-slate-200 transition-colors cursor-pointer"
-                title="Upload PDF document to extract & inspect chunks"
-              >
-                <Upload className="w-3.5 h-3.5 text-blue-600" />
-                <span>Attach PDF</span>
-              </button>
-            )}
-
-            {messages.length > 0 && (
-              <button
-                onClick={handleClearChat}
-                disabled={isLoading || isStreaming}
-                className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium text-slate-500 hover:text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 transition-colors disabled:opacity-50 cursor-pointer"
-                title="Clear current conversation"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>Clear Chat</span>
-              </button>
-            )}
-          </div>
-        </header>
-
-        {/* Message Feed Area */}
-        <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-6 space-y-6">
-          {/* Empty State */}
-          {messages.length === 0 && (
-            <div className="flex flex-col items-center justify-center h-full max-w-2xl mx-auto text-center space-y-6 py-10">
-              <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center text-white shadow-md shadow-blue-500/20">
-                <Sparkles className="w-7 h-7" />
-              </div>
-
-              <div className="space-y-2">
-                <h3 className="text-2xl font-semibold tracking-tight text-slate-900">
-                  How can I help you today?
-                </h3>
-                <p className="text-sm text-slate-500 leading-relaxed max-w-md mx-auto">
-                  Ask a general question or attach a PDF document for grounded answers with page-level citations.
-                </p>
-              </div>
-
-              {/* Suggested Prompt Chips */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full text-left">
-                {SUGGESTED_PROMPTS.map((prompt, idx) => (
-                  <button
-                    key={idx}
-                    onClick={() => handlePromptClick(prompt)}
-                    className="p-3.5 rounded-2xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 text-xs text-slate-700 transition-all text-left flex flex-col justify-between group shadow-2xs cursor-pointer"
-                  >
-                    <span className="leading-relaxed">{prompt}</span>
-                    <span className="text-[11px] text-blue-600 mt-2 font-medium opacity-0 group-hover:opacity-100 transition-opacity">
-                      Use prompt →
-                    </span>
-                  </button>
-                ))}
-              </div>
-
-              <div className="flex items-start gap-2.5 p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 text-left text-xs text-slate-600 w-full">
-                <Info className="w-4 h-4 text-blue-600 flex-shrink-0 mt-0.5" />
-                <span>
-                  <strong>Tip:</strong> Upload or switch PDFs from the top bar to ask questions grounded in your documents.
-                </span>
-              </div>
-            </div>
-          )}
-
-          {/* Rendered Historical Messages (Memoized — 0 re-renders during active streaming) */}
-          <MessageList
-            messages={messages}
-            onCitationClick={handleCitationClick}
-          />
-
-          {/* Active In-Flight Stream Bubble (Isolated 60fps rAF rendering) */}
-          {isStreaming && activeStream && (
-            <StreamingBubble content={activeStream} />
-          )}
-
-          {/* Loading Indicator (before first token arrives) */}
-          {isLoading && (
-            <div className="flex items-center gap-3 text-xs text-slate-500 py-2 max-w-3xl mx-auto w-full">
-              <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-500 text-white flex items-center justify-center animate-pulse">
-                <Bot className="w-4 h-4" />
-              </div>
-              <div className="flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-slate-100 border border-slate-200 text-slate-600">
-                <span className="w-1.5 h-1.5 rounded-full bg-blue-600 animate-bounce" />
-                <span className="w-1.5 h-1.5 rounded-full bg-blue-600 animate-bounce [animation-delay:0.2s]" />
-                <span className="w-1.5 h-1.5 rounded-full bg-blue-600 animate-bounce [animation-delay:0.4s]" />
-                <span className="ml-2 font-mono text-[11px]">Thinking...</span>
-              </div>
-            </div>
-          )}
-
-          <div ref={messagesEndRef} />
-        </div>
-
-        {/* Error Banner */}
-        {error && (
-          <div className="px-4 sm:px-6 py-2">
-            <div className="max-w-3xl mx-auto flex items-start gap-3 p-3.5 rounded-2xl border border-rose-200 bg-rose-50 text-rose-800 text-xs">
-              <AlertCircle className="w-4 h-4 text-rose-600 flex-shrink-0 mt-0.5" />
-              <div className="flex-1 space-y-1">
-                <p className="font-semibold text-rose-900">Request Error</p>
-                <p className="leading-relaxed">{error}</p>
-                {error.includes("GEMINI_API_KEY") && (
-                  <p className="text-slate-600 text-[11px] mt-1 pt-1 border-t border-rose-200">
-                    💡 <strong>Fix:</strong> Create a <code className="bg-white px-1 py-0.5 rounded border border-rose-200 text-rose-700">.env.local</code> file in the project root and add <code className="bg-white px-1 py-0.5 rounded border border-rose-200 text-rose-700">GEMINI_API_KEY=your_key_here</code>, then restart the dev server.
-                  </p>
-                )}
-              </div>
-              <button
-                onClick={() => setError(null)}
-                className="text-rose-600 hover:text-rose-800 text-xs px-2 py-0.5 rounded hover:bg-rose-100"
-              >
-                Dismiss
-              </button>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full text-left">
+              {SUGGESTED_PROMPTS.map((prompt, idx) => (
+                <button
+                  key={idx}
+                  onClick={() => handlePromptClick(prompt)}
+                  className="p-3.5 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 hover:border-zinc-300 text-xs text-zinc-700 leading-relaxed transition-colors text-left cursor-pointer"
+                >
+                  {prompt}
+                </button>
+              ))}
             </div>
           </div>
         )}
 
-        {/* Input Form Bar */}
-        <div className="px-4 sm:px-6 pb-4 pt-2 bg-gradient-to-t from-white via-white to-white/80">
-          <ChatInput
-            input={input}
-            setInput={setInput}
-            onSubmit={handleSubmit}
-            onStop={handleStopGeneration}
-            isLoading={isLoading}
-            isStreaming={isStreaming}
-          />
-        </div>
+        <MessageList
+          messages={messages}
+          onCitationClick={handleCitationClick}
+        />
 
-        {/* Source Inspector Modal — opens when a citation badge is clicked */}
-        <SourceInspector
-          citation={activeCitation}
-          chunks={chunks}
-          onClose={() => setActiveCitation(null)}
+        {isStreaming && activeStream && (
+          <StreamingBubble content={activeStream} />
+        )}
+
+        {isLoading && (
+          <div className="flex items-start gap-3 w-full max-w-2xl mx-auto">
+            <div
+              className="flex-shrink-0 w-6 h-6 mt-0.5 rounded-md border border-zinc-200 bg-zinc-50 flex items-center justify-center text-[10px] font-semibold tracking-tight text-zinc-700"
+              aria-hidden="true"
+            >
+              KL
+            </div>
+            <div className="flex items-center gap-1 py-2">
+              <span className="w-1.5 h-1.5 rounded-full bg-zinc-400 animate-bounce" />
+              <span className="w-1.5 h-1.5 rounded-full bg-zinc-400 animate-bounce [animation-delay:0.15s]" />
+              <span className="w-1.5 h-1.5 rounded-full bg-zinc-400 animate-bounce [animation-delay:0.3s]" />
+            </div>
+          </div>
+        )}
+
+        <div ref={messagesEndRef} />
+      </div>
+
+      {/* Error Banner */}
+      {error && (
+        <div className="px-4 sm:px-6 pb-2">
+          <div className="max-w-2xl mx-auto flex items-start gap-2.5 p-3 rounded-xl border border-red-200 bg-red-50 text-red-700 text-xs">
+            <AlertCircle className="w-4 h-4 text-red-600 flex-shrink-0 mt-0.5" />
+            <p className="flex-1 leading-relaxed">{error}</p>
+            <button
+              onClick={() => setError(null)}
+              className="text-red-600 hover:text-red-800 font-medium cursor-pointer"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Input Bar */}
+      <div className="px-4 sm:px-6 pb-4 pt-2 bg-white">
+        <ChatInput
+          input={input}
+          setInput={setInput}
+          onSubmit={handleSubmit}
+          onStop={handleStopGeneration}
+          isLoading={isLoading}
+          isStreaming={isStreaming}
         />
       </div>
-      );
+
+      <SourceInspector
+        citation={activeCitation}
+        chunks={chunks}
+        onClose={() => setActiveCitation(null)}
+      />
+    </div>
+  );
 }

@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth/session";
 export async function GET() {
   try {
     const user = await getCurrentUser();
+    console.log("user is", user);
     return NextResponse.json({ success: true, user }, { status: 200 });
   } catch (error: unknown) {
     console.error("GET /api/auth/me error:", error);

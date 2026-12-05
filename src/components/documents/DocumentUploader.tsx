@@ -116,46 +116,44 @@ export function DocumentUploader({ onUploadSuccess, disabled = false }: Document
         onDragLeave={onDragLeave}
         onDrop={onDrop}
         onClick={() => !isUploading && !disabled && fileInputRef.current?.click()}
-        className={`group relative flex flex-col items-center justify-center p-6 border-2 border-dashed rounded-2xl transition-all cursor-pointer text-center ${isDragging
-              ? "border-blue-500 bg-blue-50/60 scale-[1.01]"
-              : "border-slate-300 bg-slate-50/60 hover:bg-slate-100/70 hover:border-slate-400"
-          } ${isUploading || disabled ? "opacity-60 cursor-not-allowed" : ""}`}
+        className={`group relative flex flex-col items-center justify-center p-6 border border-dashed rounded-xl transition-colors cursor-pointer text-center ${
+          isDragging
+            ? "border-zinc-500 bg-zinc-100"
+            : "border-zinc-300 bg-zinc-50/70 hover:bg-zinc-100/70 hover:border-zinc-400"
+        } ${isUploading || disabled ? "opacity-60 cursor-not-allowed" : ""}`}
       >
-          <div className="w-12 h-12 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-600 mb-3 group-hover:scale-105 transition-transform">
-            {isUploading ? (
-            <Loader2 className="w-6 h-6 animate-spin text-blue-600" />
-            ) : (
-            <UploadCloud className="w-6 h-6 text-blue-600 transition-colors" />
-            )}
-          </div>
+        <div className="w-10 h-10 rounded-lg bg-white border border-zinc-200 flex items-center justify-center text-zinc-600 mb-3">
+          {isUploading ? (
+            <Loader2 className="w-5 h-5 animate-spin text-zinc-700" />
+          ) : (
+            <UploadCloud className="w-5 h-5 text-zinc-600" />
+          )}
+        </div>
 
-          <div className="space-y-1">
-              <p className="text-sm font-semibold text-slate-800">
-                {isUploading ? (
-              <span className="text-blue-600 flex items-center gap-2 justify-center">
-                <span>{uploadStatus || "Processing document..."}</span>
+        <div className="space-y-1">
+          <p className="text-sm font-medium text-zinc-800">
+            {isUploading ? (
+              <span className="text-zinc-700">
+                {uploadStatus || "Processing document..."}
               </span>
             ) : (
               <>
-                <span className="text-blue-600 hover:underline">Click to upload</span> or drag and drop
+                <span className="underline underline-offset-2">Choose a PDF</span> or drag and drop
               </>
             )}
           </p>
-          <p className="text-xs text-slate-500">
-            Digital PDF documents up to 10MB (Validated via %PDF- magic bytes)
-          </p>
+          <p className="text-xs text-zinc-400">PDF up to 10MB</p>
         </div>
-          </div>
+      </div>
 
-          {/* Error state alert */}
-          {errorMessage && (
-              <div className="flex items-start gap-2.5 p-3 rounded-xl border border-rose-200 bg-rose-50 text-rose-700 text-xs">
-                <AlertCircle className="w-4 h-4 text-rose-600 flex-shrink-0 mt-0.5" />
-                <div className="flex-1">
-                  <span className="font-semibold text-rose-900">Ingestion Error: </span>
-                  <span>{errorMessage}</span>
-                </div>
-              </div>
+      {/* Error state alert */}
+      {errorMessage && (
+        <div className="flex items-start gap-2.5 p-3 rounded-xl border border-red-200 bg-red-50 text-red-700 text-xs">
+          <AlertCircle className="w-4 h-4 text-red-600 flex-shrink-0 mt-0.5" />
+          <div className="flex-1">
+            <span>{errorMessage}</span>
+          </div>
+        </div>
       )}
             </div>
           );

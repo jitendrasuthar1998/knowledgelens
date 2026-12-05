@@ -13,7 +13,7 @@ export interface SessionUser {
 export class UnauthorizedError extends Error {
   readonly statusCode = 401;
 
-  constructor(message = "Authentication required.") {
+  constructor(message = "Authentication required custom.") {
     super(message);
     this.name = "UnauthorizedError";
   }
@@ -111,6 +111,7 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
  */
 export async function requireAuth(): Promise<SessionUser> {
   const user = await getCurrentUser();
+  console.log("user in backend", user);
   if (!user) {
     throw new UnauthorizedError();
   }
