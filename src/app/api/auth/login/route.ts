@@ -3,8 +3,18 @@ import { loginSchema } from "@/lib/validation/auth";
 import { findUserByEmail } from "@/lib/db/users";
 import { verifyPassword } from "@/lib/auth/password";
 import { signSessionToken, setSessionCookie } from "@/lib/auth/session";
+import { checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/rate-limit";
 
 export async function POST(req: NextRequest) {
+  const ip = getClientIp(req);
+  const rateLimit = checkRateLimit(`login:${ip}`, 10, 15 * 60_000);
+  if (!rateLimit.allowed) {
+    return rateLimitResponse(
+      rateLimit.retryAfterSeconds,
+      `Too many login attempts. Please try again in ${rateLimit.retryAfterSeconds}s.`
+    );
+  }
+
   if (!process.env.DATABASE_URL) {
     return NextResponse.json(
       {

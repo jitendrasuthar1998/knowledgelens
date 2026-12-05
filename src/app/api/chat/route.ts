@@ -5,6 +5,7 @@ import { generateEmbedding } from "@/lib/ai/embeddings";
 import { searchSimilarChunks } from "@/lib/db/documents";
 import { appendMessage } from "@/lib/db/conversations";
 import { requireAuth, UnauthorizedError } from "@/lib/auth/session";
+import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
 import {
   buildRagSystemInstruction,
   buildAbstentionInstruction,
@@ -16,6 +17,14 @@ import { ChatErrorResponse } from "@/types/chat";
 export async function POST(req: NextRequest) {
   try {
     const user = await requireAuth();
+
+    const rateLimit = checkRateLimit(`chat:${user.id}`, 20, 60_000);
+    if (!rateLimit.allowed) {
+      return rateLimitResponse(
+        rateLimit.retryAfterSeconds,
+        `Rate limit exceeded. Please wait ${rateLimit.retryAfterSeconds}s before sending more messages.`
+      );
+    }
 
     // 1. Safe JSON parsing
     let rawBody: unknown;

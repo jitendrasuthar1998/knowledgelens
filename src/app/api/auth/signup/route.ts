@@ -4,8 +4,18 @@ import { initializeDatabase } from "@/lib/db";
 import { createUser, findUserByEmail } from "@/lib/db/users";
 import { hashPassword } from "@/lib/auth/password";
 import { signSessionToken, setSessionCookie } from "@/lib/auth/session";
+import { checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/rate-limit";
 
 export async function POST(req: NextRequest) {
+  const ip = getClientIp(req);
+  const rateLimit = checkRateLimit(`signup:${ip}`, 10, 15 * 60_000);
+  if (!rateLimit.allowed) {
+    return rateLimitResponse(
+      rateLimit.retryAfterSeconds,
+      `Too many signup attempts. Please try again in ${rateLimit.retryAfterSeconds}s.`
+    );
+  }
+
   if (!process.env.DATABASE_URL) {
     return NextResponse.json(
       {

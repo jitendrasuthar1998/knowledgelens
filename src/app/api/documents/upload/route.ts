@@ -5,6 +5,7 @@ import { chunkDocumentPages } from "@/lib/ai/chunking";
 import { generateBatchEmbeddings } from "@/lib/ai/embeddings";
 import { saveDocumentWithVectors } from "@/lib/db/documents";
 import { requireAuth, UnauthorizedError } from "@/lib/auth/session";
+import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
 import {
   DocumentMetadata,
   DocumentUploadResponse,
@@ -14,6 +15,14 @@ import {
 export async function POST(req: NextRequest) {
   try {
     const user = await requireAuth();
+
+    const rateLimit = checkRateLimit(`upload:${user.id}`, 5, 10 * 60_000);
+    if (!rateLimit.allowed) {
+      return rateLimitResponse(
+        rateLimit.retryAfterSeconds,
+        `Upload limit reached. Please wait ${rateLimit.retryAfterSeconds}s before uploading another PDF.`
+      );
+    }
 
     // 1. Parse Multipart Form Data
     let formData: FormData;

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { generateEmbedding } from "@/lib/ai/embeddings";
 import { searchSimilarChunks } from "@/lib/db/documents";
 import { requireAuth, UnauthorizedError } from "@/lib/auth/session";
+import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
 
 const searchRequestSchema = z.object({
   query: z
@@ -28,6 +29,11 @@ const searchRequestSchema = z.object({
 export async function POST(req: NextRequest) {
   try {
     const user = await requireAuth();
+
+    const rateLimit = checkRateLimit(`search:${user.id}`, 30, 60_000);
+    if (!rateLimit.allowed) {
+      return rateLimitResponse(rateLimit.retryAfterSeconds);
+    }
 
     let rawBody: unknown;
     try {
