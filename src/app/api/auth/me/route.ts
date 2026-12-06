@@ -1,7 +1,8 @@
-import { NextResponse } from "next/server";
+import { NextResponse, connection } from "next/server";
 import { getCurrentUser } from "@/lib/auth/session";
 
 export async function GET() {
+  await connection();
   try {
     const user = await getCurrentUser();
     console.log("user is", user);

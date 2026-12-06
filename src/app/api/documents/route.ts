@@ -1,8 +1,9 @@
-import { NextResponse } from "next/server";
+import { NextResponse, connection } from "next/server";
 import { listDocuments } from "@/lib/db/documents";
 import { requireAuth, UnauthorizedError } from "@/lib/auth/session";
 
 export async function GET() {
+  await connection();
   try {
     const user = await requireAuth();
 

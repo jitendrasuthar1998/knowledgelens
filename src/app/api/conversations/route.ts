@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, connection } from "next/server";
 import { z } from "zod";
 import { listConversations, createConversation } from "@/lib/db/conversations";
 import { requireAuth, UnauthorizedError } from "@/lib/auth/session";
@@ -9,6 +9,7 @@ const createConversationSchema = z.object({
 });
 
 export async function GET() {
+  await connection();
   try {
     const user = await requireAuth();
 
