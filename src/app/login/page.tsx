@@ -29,7 +29,7 @@ export default function LoginPage() {
         throw new Error(data.message || "Failed to log in.");
       }
 
-      router.push("/");
+      router.push("/chat");
       router.refresh();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to log in.");

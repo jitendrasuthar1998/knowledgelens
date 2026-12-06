@@ -30,7 +30,7 @@ export default function SignupPage() {
         throw new Error(data.message || "Failed to create account.");
       }
 
-      router.push("/");
+      router.push("/chat");
       router.refresh();
     } catch (err: unknown) {
       setError(

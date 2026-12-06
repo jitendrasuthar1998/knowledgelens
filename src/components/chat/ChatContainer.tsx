@@ -8,7 +8,9 @@ import { MessageList } from "./MessageList";
 import { StreamingBubble } from "./StreamingBubble";
 import { SourceInspector } from "./SourceInspector";
 import { ChatInput } from "./ChatInput";
-import { AlertCircle, Trash2, FileText, Paperclip } from "lucide-react";
+import { AlertCircle, Trash2, FileText, Paperclip, Plus } from "lucide-react";
+
+const MAX_CONVERSATION_MESSAGES = 20;
 
 const SUGGESTED_PROMPTS = [
   "Explain how RAG (Retrieval-Augmented Generation) works in simple terms.",
@@ -25,6 +27,7 @@ interface ChatContainerProps {
   initialMessages?: ChatMessage[];
   onEnsureConversation?: (firstUserPrompt: string) => Promise<string | null>;
   onClearConversation?: () => Promise<void> | void;
+  onNewChat?: () => void;
   isAuthenticated?: boolean;
 }
 
@@ -36,6 +39,7 @@ export function ChatContainer({
   initialMessages = [],
   onEnsureConversation,
   onClearConversation,
+  onNewChat,
   isAuthenticated = false,
 }: ChatContainerProps) {
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
@@ -80,10 +84,21 @@ export function ChatContainer({
     }
   };
 
+  const isConversationLimitReached =
+    (!isLoading && !isStreaming && messages.length >= MAX_CONVERSATION_MESSAGES) ||
+    (error?.toLowerCase().includes("conversation history limit") ?? false);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmedInput = input.trim();
-    if (!trimmedInput || isLoading || isStreaming) return;
+    if (
+      !trimmedInput ||
+      isLoading ||
+      isStreaming ||
+      isConversationLimitReached
+    ) {
+      return;
+    }
 
     setError(null);
 
@@ -348,11 +363,35 @@ export function ChatContainer({
           </div>
         )}
 
+        {isConversationLimitReached && (
+          <div className="w-full max-w-2xl mx-auto">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border border-zinc-200 bg-zinc-50 text-xs text-zinc-600">
+              <div className="flex items-start gap-2.5">
+                <AlertCircle className="w-4 h-4 text-zinc-500 flex-shrink-0 mt-0.5" />
+                <span>
+                  You&apos;ve reached the maximum length for this conversation (
+                  {MAX_CONVERSATION_MESSAGES} messages). Start a new chat to continue.
+                </span>
+              </div>
+              {onNewChat && (
+                <button
+                  type="button"
+                  onClick={onNewChat}
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-medium flex-shrink-0 transition-colors cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>New chat</span>
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
         <div ref={messagesEndRef} />
       </div>
 
       {/* Error Banner */}
-      {error && (
+      {error && !isConversationLimitReached && (
         <div className="px-4 sm:px-6 pb-2">
           <div className="max-w-2xl mx-auto flex items-start gap-2.5 p-3 rounded-xl border border-red-200 bg-red-50 text-red-700 text-xs">
             <AlertCircle className="w-4 h-4 text-red-600 flex-shrink-0 mt-0.5" />
@@ -376,6 +415,12 @@ export function ChatContainer({
           onStop={handleStopGeneration}
           isLoading={isLoading}
           isStreaming={isStreaming}
+          disabled={isConversationLimitReached}
+          placeholder={
+            isConversationLimitReached
+              ? "Conversation limit reached — start a new chat"
+              : "Ask a question..."
+          }
         />
       </div>
 

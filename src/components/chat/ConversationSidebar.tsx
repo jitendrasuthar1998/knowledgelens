@@ -5,8 +5,9 @@ import { ConversationSummary } from "@/lib/db/conversations";
 import { Plus, MessageSquare, Trash2, Loader2, X } from "lucide-react";
 
 interface ConversationSidebarProps {
-  isOpen: boolean;
-  onClose: () => void;
+  isDesktopOpen: boolean;
+  isMobileOpen: boolean;
+  onCloseMobile: () => void;
   conversations: ConversationSummary[];
   activeConversationId: string | null;
   activeDocumentName?: string | null;
@@ -18,8 +19,9 @@ interface ConversationSidebarProps {
 }
 
 export function ConversationSidebar({
-  isOpen,
-  onClose,
+  isDesktopOpen,
+  isMobileOpen,
+  onCloseMobile,
   conversations,
   activeConversationId,
   activeDocumentName = null,
@@ -31,25 +33,32 @@ export function ConversationSidebar({
 }: ConversationSidebarProps) {
   return (
     <>
-      {isOpen && (
+      {/* Mobile backdrop */}
+      {isMobileOpen && (
         <div
           className="fixed inset-0 z-30 bg-zinc-950/20 lg:hidden"
-          onClick={onClose}
+          onClick={onCloseMobile}
           aria-hidden="true"
         />
       )}
 
       <aside
-        className={`${
-          isOpen ? "translate-x-0" : "-translate-x-full lg:hidden"
-        } fixed lg:static inset-y-0 left-0 z-40 w-60 bg-zinc-50 border-r border-zinc-200 flex flex-col transition-transform duration-150 lg:translate-x-0`}
+        className={`bg-zinc-50 border-r border-zinc-200 grid grid-rows-[auto_1fr] min-h-0 overflow-hidden transition-transform duration-150 ${
+          isMobileOpen
+            ? "fixed inset-y-0 left-0 z-40 w-60 translate-x-0"
+            : "fixed inset-y-0 left-0 z-40 w-60 -translate-x-full"
+        } ${
+          isDesktopOpen
+            ? "lg:static lg:translate-x-0 lg:w-auto"
+            : "lg:hidden"
+        }`}
       >
-        <div className="p-3 flex items-center gap-2">
+        <div className="p-3 flex items-center gap-2 border-b border-zinc-200/70">
           <button
             type="button"
             onClick={() => {
               onNewChat();
-              onClose();
+              onCloseMobile();
             }}
             className="flex-1 flex items-center gap-2 px-3 py-2 rounded-lg bg-white border border-zinc-200 hover:border-zinc-300 hover:bg-zinc-100/60 text-xs font-medium text-zinc-800 transition-colors cursor-pointer"
           >
@@ -59,7 +68,7 @@ export function ConversationSidebar({
 
           <button
             type="button"
-            onClick={onClose}
+            onClick={onCloseMobile}
             className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 hover:bg-zinc-200/60 lg:hidden cursor-pointer"
             title="Close sidebar"
           >
@@ -67,7 +76,7 @@ export function ConversationSidebar({
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-2.5 pb-3 space-y-0.5">
+        <div className="overflow-y-auto px-2.5 py-2 space-y-0.5">
           <div
             className="px-2 py-1.5 text-[11px] font-medium text-zinc-400 truncate"
             title={activeDocumentName || "General"}
@@ -102,7 +111,7 @@ export function ConversationSidebar({
                     type="button"
                     onClick={() => {
                       onSelectConversation(conv.id);
-                      onClose();
+                      onCloseMobile();
                     }}
                     className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer"
                   >
