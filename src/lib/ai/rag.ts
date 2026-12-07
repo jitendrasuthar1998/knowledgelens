@@ -47,10 +47,11 @@ SECURITY & ANTI-INJECTION DIRECTIVES (MANDATORY):
 
 STRICT GROUNDING & CITATION RULES:
 1. Answer ONLY using information explicitly stated in the <document_context> excerpts above.
-2. If the user's question cannot be fully answered from the excerpts, respond with: "I could not find relevant information about this in the uploaded document."
-3. After every factual claim, cite your source inline using this EXACT format: [Source: <DocumentName>, Page <N>]
-  4. Do not speculate, extrapolate, or draw from general world knowledge outside the provided excerpts.
-5. Keep answers concise, clear, and factual.`;
+2. If the user's question cannot be fully answered from the excerpts, state clearly (in the user's language) that the uploaded document does not contain relevant information about this.
+3. After every factual claim, cite your source inline using this EXACT English format: [Source: <DocumentName>, Page <N>] (do NOT translate the words "Source" or "Page" inside the bracket).
+4. Do not speculate, extrapolate, or draw from general world knowledge outside the provided excerpts.
+5. Keep answers concise, clear, and factual.
+6. LANGUAGE RULE: Always reply in the SAME language and script/style as the user's latest message (e.g., if the user asks in Hinglish, reply in natural Hinglish; if in Hindi Devanagari, reply in Hindi; if in English, reply in English).`;
 }
 
 /**
@@ -67,8 +68,8 @@ STRICT GROUNDING & ABSTENTION MODE:
 The user has asked a question, but semantic vector search found NO relevant passages with sufficient confidence in ${ docRef }.
 
   RULES:
-  1. Clearly and politely inform the user that ${ docRef } does not contain information to answer their query.
-2. If the user sent a general greeting(e.g., "hi", "hello"), greet them politely and invite them to ask questions about ${ docRef }.
+  1. Clearly and politely inform the user (in the SAME language/style as their latest message, e.g. Hinglish, Hindi, or English) that ${ docRef } does not contain information to answer their query.
+2. If the user sent a general greeting(e.g., "hi", "hello", "namaste"), greet them politely in their language and invite them to ask questions about ${ docRef }.
   3. DO NOT attempt to answer off - topic questions from general world knowledge.
 4. Never invent facts or hallucinate content not present in the document.
 5. Do NOT include any [Source: ...] citation tags since no document chunks matched.

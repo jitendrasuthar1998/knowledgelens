@@ -86,11 +86,10 @@ export function ChatInput({
       className="relative w-full max-w-2xl mx-auto"
     >
       <div
-        className={`relative flex flex-col gap-1.5 rounded-2xl border px-3.5 py-2.5 shadow-xs transition-colors ${
-          disabled
-            ? "border-zinc-200 bg-zinc-50"
-            : "border-zinc-300/90 bg-white focus-within:border-zinc-500"
-        }`}
+        className={`relative flex flex-col gap-1.5 rounded-2xl border px-3.5 py-2.5 shadow-xs transition-colors ${disabled
+          ? "border-zinc-200 bg-zinc-50"
+          : "border-zinc-300/90 bg-white focus-within:border-zinc-500"
+          }`}
       >
         <div className="flex items-start gap-2">
           <textarea
@@ -126,9 +125,8 @@ export function ChatInput({
         <div className="flex items-center justify-end gap-2">
           {showCounter && (
             <span
-              className={`text-[11px] font-mono mr-auto ${
-                isOverLimit ? "text-red-600 font-medium" : "text-zinc-400"
-              }`}
+              className={`text-[11px] font-mono mr-auto ${isOverLimit ? "text-red-600 font-medium" : "text-zinc-400"
+                }`}
             >
               {input.length}/{maxLength}
             </span>
@@ -149,11 +147,10 @@ export function ChatInput({
               type="submit"
               disabled={!canSubmit}
               aria-label="Send message"
-              className={`flex-shrink-0 w-8 h-8 rounded-xl flex items-center justify-center transition-colors ${
-                canSubmit
-                  ? "bg-zinc-900 hover:bg-zinc-700 text-white cursor-pointer"
-                  : "bg-zinc-100 text-zinc-400 cursor-not-allowed"
-              }`}
+              className={`flex-shrink-0 w-8 h-8 rounded-xl flex items-center justify-center transition-colors ${canSubmit
+                ? "bg-zinc-900 hover:bg-zinc-700 text-white cursor-pointer"
+                : "bg-zinc-100 text-zinc-400 cursor-not-allowed"
+                }`}
             >
               {isLoading ? (
                 <Loader2 className="w-4 h-4 animate-spin" />

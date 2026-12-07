@@ -8,6 +8,7 @@ import {
 } from "@/types/document";
 import { DocumentUploader } from "./DocumentUploader";
 import { ChunkInspector } from "./ChunkInspector";
+import { DocumentListSkeleton } from "@/components/ui/Skeletons";
 import {
   X,
   FileText,
@@ -104,10 +105,7 @@ export function DocumentDrawer({
               </div>
 
               {isLoadingDocuments ? (
-                <div className="flex items-center gap-2 p-3 rounded-xl bg-zinc-50 border border-zinc-200 text-xs text-zinc-500">
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Loading documents...</span>
-                </div>
+                <DocumentListSkeleton />
               ) : (
                 <div className="space-y-1.5 max-h-48 overflow-y-auto">
                   {documents.map((doc) => {

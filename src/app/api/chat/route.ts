@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { chatRequestSchema } from "@/lib/validation/chat";
-import { streamGeminiChat } from "@/lib/ai/gemini";
+import {
+  streamGeminiChat,
+  normalizeSearchQueryToEnglish,
+} from "@/lib/ai/gemini";
 import { generateEmbedding } from "@/lib/ai/embeddings";
 import { searchSimilarChunks } from "@/lib/db/documents";
 import { appendMessage } from "@/lib/db/conversations";
@@ -61,36 +64,30 @@ export async function POST(req: NextRequest) {
     const { messages, documentId, conversationId } = validationResult.data;
     const latestUserMessage = messages[messages.length - 1].content;
 
-    // Persist user message to PostgreSQL if conversationId is provided
-    if (conversationId && process.env.DATABASE_URL) {
-      try {
-        await appendMessage({
-          conversationId,
-          userId: user.id,
-          role: "user",
-          content: latestUserMessage,
-        });
-      } catch (dbErr) {
-        console.error("[Chat] Failed to persist user message:", dbErr);
+    // 3. Run user message persistence and RAG retrieval in parallel to minimize TTFT
+    const saveUserMessagePromise =
+      conversationId && process.env.DATABASE_URL
+        ? appendMessage({
+            conversationId,
+            userId: user.id,
+            role: "user",
+            content: latestUserMessage,
+          }).catch((dbErr) => {
+            console.error("[Chat] Failed to persist user message:", dbErr);
+            return null;
+          })
+        : Promise.resolve(null);
+
+    const resolveRagInstructionPromise = async (): Promise<string> => {
+      if (!documentId || !process.env.DATABASE_URL) {
+        return DEFAULT_CHAT_INSTRUCTION;
       }
-    }
 
-    // 3. RAG: If a document is active, retrieve relevant chunks via vector search
-    let systemInstruction = DEFAULT_CHAT_INSTRUCTION;
-
-    console.log("[RAG] documentId received:", documentId);
-    console.log("[RAG] DATABASE_URL present:", !!process.env.DATABASE_URL);
-
-    if (documentId && process.env.DATABASE_URL) {
       try {
-        // Get the user's latest question
-        const userQuery = messages[messages.length - 1].content;
-        console.log("[RAG] Generating embedding for query:", userQuery.slice(0, 80));
-
-        // Embed the query and search for the top 5 most relevant chunks
-        const queryEmbedding = await generateEmbedding(userQuery);
-        console.log("[RAG] Embedding generated, dimensions:", queryEmbedding.length);
-
+        const retrievalQuery = await normalizeSearchQueryToEnglish(
+          latestUserMessage
+        );
+        const queryEmbedding = await generateEmbedding(retrievalQuery);
         const rawChunks = await searchSimilarChunks(
           queryEmbedding,
           5,
@@ -98,47 +95,30 @@ export async function POST(req: NextRequest) {
           0,
           user.id
         );
-        console.log(
-          "[RAG] Chunks retrieved:",
-          rawChunks.length,
-          rawChunks.map(
-            (c) => `[#${c.chunkIndex}] score=${(c.similarityScore * 100).toFixed(1)}%`
-          )
-        );
 
-        // Step 6.1: Confidence thresholding — isolate confident matches from background noise
         const confidentChunks = rawChunks.filter(
           (chunk) => chunk.similarityScore >= RAG_SIMILARITY_THRESHOLD
         );
 
-        console.log(
-          `[RAG] Confident chunks (>= ${(RAG_SIMILARITY_THRESHOLD * 100).toFixed(0)}%):`,
-          `${confidentChunks.length} / ${rawChunks.length}`
-        );
-
         if (confidentChunks.length > 0) {
-          // Grounded Generation: We have high-confidence document chunks
-          systemInstruction = buildRagSystemInstruction(confidentChunks);
-          console.log(
-            "[RAG] ✅ Grounded RAG system instruction built with",
-            confidentChunks.length,
-            "confident chunk(s)"
-          );
-        } else {
-          // Explicit Abstention: Query is off-topic or information does not exist in the document
-          const docName = rawChunks[0]?.documentName;
-          systemInstruction = buildAbstentionInstruction(docName);
-          console.warn(
-            `[RAG] ⚠️ 0 chunks met confidence threshold (${(RAG_SIMILARITY_THRESHOLD * 100).toFixed(0)}%). Triggering explicit abstention mode.`
-          );
+          return buildRagSystemInstruction(confidentChunks);
         }
+
+        const docName = rawChunks[0]?.documentName;
+        return buildAbstentionInstruction(docName);
       } catch (ragErr) {
-        // If RAG retrieval fails, gracefully fall back to default assistant mode
-        console.error("[RAG] ❌ RAG retrieval error (falling back to default):", ragErr);
+        console.error(
+          "[RAG] RAG retrieval error (falling back to default):",
+          ragErr
+        );
+        return DEFAULT_CHAT_INSTRUCTION;
       }
-    } else {
-      console.log("[RAG] Skipping RAG — no documentId or DATABASE_URL missing");
-    }
+    };
+
+    const [, systemInstruction] = await Promise.all([
+      saveUserMessagePromise,
+      resolveRagInstructionPromise(),
+    ]);
 
     // 4. Stream grounded response from Gemini
     const stream = await streamGeminiChat(messages, req.signal, systemInstruction);

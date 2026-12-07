@@ -111,7 +111,7 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
  */
 export async function requireAuth(): Promise<SessionUser> {
   const user = await getCurrentUser();
-  console.log("user in backend", user);
+  // console.log("user in backend", user);
   if (!user) {
     throw new UnauthorizedError();
   }

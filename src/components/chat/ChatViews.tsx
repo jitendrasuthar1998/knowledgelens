@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { ChatContainer } from "@/components/chat/ChatContainer";
 import { useChatShell } from "@/components/chat/ChatShell";
 import { ChatMessage } from "@/types/chat";
-import { Loader2 } from "lucide-react";
+import { ChatMessagesSkeleton } from "@/components/ui/Skeletons";
 
 export function NewChatView() {
   const {
@@ -97,11 +97,7 @@ export function ConversationChatView({
   }, [conversationId, router, syncDocumentFromConversation]);
 
   if (isLoadingMessages) {
-    return (
-      <div className="h-[calc(100dvh-3rem)] w-full bg-white flex items-center justify-center">
-        <Loader2 className="w-5 h-5 animate-spin text-zinc-400" />
-      </div>
-    );
+    return <ChatMessagesSkeleton />;
   }
 
   return (

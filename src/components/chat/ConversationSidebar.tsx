@@ -3,6 +3,7 @@
 import React from "react";
 import { ConversationSummary } from "@/lib/db/conversations";
 import { Plus, MessageSquare, Trash2, Loader2, X } from "lucide-react";
+import { SidebarListSkeleton } from "@/components/ui/Skeletons";
 
 interface ConversationSidebarProps {
   isDesktopOpen: boolean;
@@ -85,10 +86,7 @@ export function ConversationSidebar({
           </div>
 
           {isLoading ? (
-            <div className="flex items-center gap-2 px-2.5 py-2 text-xs text-zinc-500">
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              <span>Loading...</span>
-            </div>
+            <SidebarListSkeleton />
           ) : conversations.length === 0 ? (
             <p className="px-2.5 py-3 text-xs text-zinc-400">
               No conversations yet.

@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
 import { ChatShell } from "@/components/chat/ChatShell";
+import { WorkspaceShellSkeleton } from "@/components/ui/Skeletons";
 
 async function AuthenticatedChatLayout({
   children,
@@ -22,13 +23,7 @@ export default function ChatLayout({
   children: React.ReactNode;
 }) {
   return (
-    <Suspense
-      fallback={
-        <div className="h-[100dvh] bg-white flex items-center justify-center text-xs text-zinc-400">
-          Loading workspace...
-        </div>
-      }
-    >
+    <Suspense fallback={<WorkspaceShellSkeleton />}>
       <AuthenticatedChatLayout>{children}</AuthenticatedChatLayout>
     </Suspense>
   );

@@ -1,45 +1,58 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useActionState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Loader2, AlertCircle } from "lucide-react";
 
+interface SignupFormState {
+  error: string | null;
+  name: string;
+  email: string;
+}
+
 export default function SignupPage() {
   const router = useRouter();
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setIsSubmitting(true);
+  const [state, formAction, isPending] = useActionState<
+    SignupFormState,
+    FormData
+  >(
+    async (_prevState, formData) => {
+      const name = String(formData.get("name") || "");
+      const email = String(formData.get("email") || "");
+      const password = String(formData.get("password") || "");
 
-    try {
-      const res = await fetch("/api/auth/signup", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, email, password }),
-      });
+      try {
+        const res = await fetch("/api/auth/signup", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, email, password }),
+        });
 
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.message || "Failed to create account.");
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          return {
+            error: data.message || "Failed to create account.",
+            name,
+            email,
+          };
+        }
+
+        router.push("/chat");
+        router.refresh();
+        return { error: null, name: "", email: "" };
+      } catch (err: unknown) {
+        return {
+          error:
+            err instanceof Error ? err.message : "Failed to create account.",
+          name,
+          email,
+        };
       }
-
-      router.push("/chat");
-      router.refresh();
-    } catch (err: unknown) {
-      setError(
-        err instanceof Error ? err.message : "Failed to create account."
-      );
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
+    },
+    { error: null, name: "", email: "" }
+  );
 
   return (
     <div className="min-h-screen bg-zinc-50 flex flex-col justify-center items-center px-4 py-12">
@@ -57,14 +70,14 @@ export default function SignupPage() {
         </div>
 
         <div className="bg-white border border-zinc-200 rounded-xl p-6 space-y-4">
-          {error && (
+          {state.error && (
             <div className="flex items-start gap-2 p-3 rounded-lg border border-red-200 bg-red-50 text-red-700 text-xs">
               <AlertCircle className="w-4 h-4 text-red-600 flex-shrink-0 mt-0.5" />
-              <span>{error}</span>
+              <span>{state.error}</span>
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-3.5">
+          <form action={formAction} className="space-y-3.5">
             <div className="space-y-1">
               <label
                 htmlFor="name"
@@ -74,13 +87,13 @@ export default function SignupPage() {
               </label>
               <input
                 id="name"
+                name="name"
                 type="text"
                 required
                 minLength={2}
                 maxLength={80}
                 autoComplete="name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
+                defaultValue={state.name}
                 placeholder="Aarav Sharma"
                 className="w-full px-3 py-2 rounded-lg border border-zinc-200 bg-white text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-zinc-500"
               />
@@ -95,11 +108,11 @@ export default function SignupPage() {
               </label>
               <input
                 id="email"
+                name="email"
                 type="email"
                 required
                 autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                defaultValue={state.email}
                 placeholder="you@example.com"
                 className="w-full px-3 py-2 rounded-lg border border-zinc-200 bg-white text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-zinc-500"
               />
@@ -114,13 +127,12 @@ export default function SignupPage() {
               </label>
               <input
                 id="password"
+                name="password"
                 type="password"
                 required
                 minLength={8}
                 maxLength={72}
                 autoComplete="new-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
                 placeholder="At least 8 characters"
                 className="w-full px-3 py-2 rounded-lg border border-zinc-200 bg-white text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-zinc-500"
               />
@@ -128,10 +140,10 @@ export default function SignupPage() {
 
             <button
               type="submit"
-              disabled={isSubmitting}
+              disabled={isPending}
               className="w-full flex items-center justify-center gap-2 py-2 px-4 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-sm font-medium transition-colors disabled:opacity-60 cursor-pointer"
             >
-              {isSubmitting ? (
+              {isPending ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
                   <span>Creating account...</span>
@@ -156,4 +168,3 @@ export default function SignupPage() {
     </div>
   );
 }
-

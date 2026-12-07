@@ -18,6 +18,76 @@ function getGeminiClient(): GoogleGenAI {
   return new GoogleGenAI({ apiKey });
 }
 
+const queryTranslationCache = new Map<string, string>();
+const MAX_TRANSLATION_CACHE = 200;
+
+const HINGLISH_HINT_REGEX =
+  /\b(kya|hai|hain|kaise|kese|kitna|kitne|kyu|kyunki|batao|btao|karo|kro|krna|karna|mujhe|mjhe|isme|usme|uska|iska|nahi|nhi|chahiye|konsa|kaunsa|kaha|kahan|kab|kaun|aur|bhi|sirf|wala|wali|wale|ke|ki|ka|ko|se|me|mein|pe|par|pr|ho|hoga|tha|thi|the|ya|to|ye|yeh|wo|vo)\b/i;
+
+function needsQueryTranslation(query: string): boolean {
+  // Non-ASCII scripts (Hindi/Devanagari, etc.) or common Hinglish words
+  return /[^\x00-\x7F]/.test(query) || HINGLISH_HINT_REGEX.test(query);
+}
+
+/**
+ * Translates/normalizes a non-English or Hinglish user query into clear English
+ * for high-accuracy vector retrieval against English PDF chunks.
+ * Skips the LLM call immediately for standard English queries.
+ */
+export async function normalizeSearchQueryToEnglish(
+  query: string
+): Promise<string> {
+  const trimmed = query.trim();
+  if (!trimmed) return trimmed;
+
+  if (!needsQueryTranslation(trimmed)) {
+    return trimmed;
+  }
+
+  const cached = queryTranslationCache.get(trimmed);
+  if (cached) return cached;
+
+  try {
+    const ai = getGeminiClient();
+    const modelName = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+
+    const response = await ai.models.generateContent({
+      model: modelName,
+      contents: [
+        {
+          role: "user",
+          parts: [
+            {
+              text: `Convert the following user question (which may be in Hindi, Hinglish, or another language) into a concise English search query for semantic document retrieval. Output ONLY the English search query with no quotes or explanation.\n\nQuestion: ${trimmed}`,
+            },
+          ],
+        },
+      ],
+      config: {
+        temperature: 0,
+        maxOutputTokens: 100,
+        ...(modelName.includes("2.5")
+          ? { thinkingConfig: { thinkingBudget: 0 } }
+          : {}),
+      },
+    });
+
+    const translated = response.text?.trim();
+    if (!translated) return trimmed;
+
+    if (queryTranslationCache.size >= MAX_TRANSLATION_CACHE) {
+      const oldestKey = queryTranslationCache.keys().next().value;
+      if (oldestKey !== undefined) {
+        queryTranslationCache.delete(oldestKey);
+      }
+    }
+    queryTranslationCache.set(trimmed, translated);
+    return translated;
+  } catch {
+    return trimmed;
+  }
+}
+
 /**
  * Executes a non-streaming chat completion request against Google Gemini.
  * Converts application messages into Gemini's contents schema.
@@ -96,6 +166,9 @@ export async function streamGeminiChat(
     config: {
       systemInstruction: systemInstruction || DEFAULT_SYSTEM_INSTRUCTION,
       temperature: 0.2,
+      ...(modelName.includes("2.5")
+        ? { thinkingConfig: { thinkingBudget: 0 } }
+        : {}),
     },
   });
 
