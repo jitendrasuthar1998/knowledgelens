@@ -159,6 +159,31 @@ export async function initializeDatabase(): Promise<void> {
         ON messages(conversation_id, created_at ASC);
       `);
 
+        await db.query(`
+        CREATE TABLE IF NOT EXISTS bots (
+          id UUID PRIMARY KEY,
+          user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          public_key TEXT NOT NULL UNIQUE,
+          name TEXT NOT NULL DEFAULT 'AI Assistant',
+          welcome_message TEXT NOT NULL DEFAULT 'Hi! How can I help you today?',
+          primary_color TEXT NOT NULL DEFAULT '#18181b',
+          allowed_origins TEXT[] NOT NULL DEFAULT '{}',
+          is_active BOOLEAN NOT NULL DEFAULT TRUE,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+      `);
+
+        await db.query(`
+        CREATE INDEX IF NOT EXISTS bots_user_id_idx
+        ON bots(user_id);
+      `);
+
+        await db.query(`
+        CREATE INDEX IF NOT EXISTS bots_public_key_idx
+        ON bots(public_key);
+      `);
+
       isInitialized = true;
       console.log("[DB] ✅ PostgreSQL + pgvector schema ready.");
     } catch (err: unknown) {
