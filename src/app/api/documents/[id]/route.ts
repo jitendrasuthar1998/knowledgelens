@@ -7,6 +7,7 @@ import {
 } from "@/lib/db/documents";
 import { requireAuth, UnauthorizedError } from "@/lib/auth/session";
 import { isDemoEmail } from "@/lib/demo/seed";
+import { invalidateBotCacheForUser } from "@/lib/db/widget-cache";
 
 const uuidSchema = z.string().uuid();
 
@@ -139,6 +140,10 @@ export async function DELETE(
             { status: 404 }
           );
         }
+
+        await invalidateBotCacheForUser(user.id).catch((cacheErr) => {
+          console.error("[Widget Cache] Invalidation failed on delete:", cacheErr);
+        });
 
         return NextResponse.json(
           { success: true, deletedId: id },

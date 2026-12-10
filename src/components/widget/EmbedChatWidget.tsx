@@ -40,6 +40,7 @@ export function EmbedChatWidget({ botKey }: EmbedChatWidgetProps) {
   const [chatError, setChatError] = useState<string | null>(null);
 
   const storageKey = `kl_widget_${botKey}`;
+  const visitorStorageKey = `kl_visitor_${botKey}`;
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const bufferRef = useRef("");
   const frameRef = useRef<number | null>(null);
@@ -155,12 +156,25 @@ export function EmbedChatWidget({ botKey }: EmbedChatWidgetProps) {
     const assistantId = crypto.randomUUID();
 
     try {
+      let visitorId = localStorage.getItem(visitorStorageKey);
+      if (!visitorId) {
+        visitorId = crypto.randomUUID();
+        localStorage.setItem(visitorStorageKey, visitorId);
+      }
+      const searchParams = new URLSearchParams(window.location.search);
+      const pageUrl =
+        searchParams.get("originUrl") ||
+        document.referrer ||
+        window.location.href;
+
       const res = await fetch("/api/widget/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           botKey,
           messages: nextMessages.map(({ role, content }) => ({ role, content })),
+          visitorId,
+          pageUrl,
         }),
         signal: controller.signal,
       });

@@ -184,6 +184,62 @@ export async function initializeDatabase(): Promise<void> {
         ON bots(public_key);
       `);
 
+        await db.query(`
+        CREATE TABLE IF NOT EXISTS widget_conversations (
+          id UUID PRIMARY KEY,
+          bot_id UUID NOT NULL REFERENCES bots(id) ON DELETE CASCADE,
+          visitor_id TEXT NOT NULL,
+          page_url TEXT,
+          country TEXT,
+          city TEXT,
+          ip_hash TEXT,
+          user_agent TEXT,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+      `);
+
+        await db.query(`
+        CREATE INDEX IF NOT EXISTS widget_conversations_bot_idx
+        ON widget_conversations(bot_id, updated_at DESC);
+      `);
+
+        await db.query(`
+        CREATE TABLE IF NOT EXISTS widget_messages (
+          id UUID PRIMARY KEY,
+          conversation_id UUID NOT NULL REFERENCES widget_conversations(id) ON DELETE CASCADE,
+          role TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
+          content TEXT NOT NULL,
+          was_answered BOOLEAN NOT NULL DEFAULT TRUE,
+          top_similarity REAL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+      `);
+
+        await db.query(`
+        CREATE INDEX IF NOT EXISTS widget_messages_unanswered_idx
+        ON widget_messages(conversation_id) WHERE was_answered = FALSE;
+      `);
+
+        await db.query(`
+        CREATE TABLE IF NOT EXISTS widget_response_cache (
+          id UUID PRIMARY KEY,
+          bot_id UUID NOT NULL REFERENCES bots(id) ON DELETE CASCADE,
+          normalized_question TEXT NOT NULL,
+          question_embedding vector(768) NOT NULL,
+          answer TEXT NOT NULL,
+          hit_count INTEGER NOT NULL DEFAULT 1,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          UNIQUE (bot_id, normalized_question)
+        );
+      `);
+
+        await db.query(`
+        CREATE INDEX IF NOT EXISTS widget_cache_embedding_hnsw_idx
+        ON widget_response_cache
+        USING hnsw (question_embedding vector_cosine_ops);
+      `);
+
       isInitialized = true;
       console.log("[DB] ✅ PostgreSQL + pgvector schema ready.");
     } catch (err: unknown) {

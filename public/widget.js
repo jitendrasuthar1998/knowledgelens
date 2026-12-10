@@ -101,7 +101,12 @@
     isOpen = nextOpen;
     if (isOpen) {
       if (!iframeLoaded) {
-        iframe.src = baseUrl + "/embed/" + encodeURIComponent(botKey);
+        iframe.src =
+          baseUrl +
+          "/embed/" +
+          encodeURIComponent(botKey) +
+          "?originUrl=" +
+          encodeURIComponent(window.location.href);
         iframeLoaded = true;
       }
       applyResponsiveLayout();

@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import type { BotConfig } from "@/lib/db/bots";
+import type { BotAnalyticsSummary } from "@/lib/db/widget-analytics";
 import {
   X,
   Copy,
@@ -12,6 +13,8 @@ import {
   Sparkles,
   AlertCircle,
   ExternalLink,
+  BarChart3,
+  RefreshCw,
 } from "lucide-react";
 
 interface EmbedSettingsModalProps {
@@ -35,6 +38,9 @@ export function EmbedSettingsModal({
   const [savedNotice, setSavedNotice] = useState(false);
   const [copied, setCopied] = useState(false);
   const [previewNonce, setPreviewNonce] = useState(0);
+  const [activeTab, setActiveTab] = useState<"setup" | "analytics">("setup");
+  const [analytics, setAnalytics] = useState<BotAnalyticsSummary | null>(null);
+  const [isLoadingAnalytics, setIsLoadingAnalytics] = useState(false);
 
   // Editable form state
   const [name, setName] = useState("AI Assistant");
@@ -86,6 +92,21 @@ export function EmbedSettingsModal({
       cancelled = true;
     };
   }, [isOpen, isDemoMode, syncForm]);
+
+  const fetchAnalytics = useCallback(async (botId: string) => {
+    setIsLoadingAnalytics(true);
+    try {
+      const res = await fetch(`/api/bots/${botId}/analytics`);
+      const data = await res.json();
+      if (res.ok && data.success && data.analytics) {
+        setAnalytics(data.analytics);
+      }
+    } catch {
+      // Ignore analytics fetch errors
+    } finally {
+      setIsLoadingAnalytics(false);
+    }
+  }, []);
 
   if (!isOpen) return null;
 
@@ -262,6 +283,130 @@ export function EmbedSettingsModal({
               </button>
             </div>
           ) : (
+            <div className="space-y-5">
+              {/* Sub-tabs */}
+              <div className="flex items-center justify-between border-b border-zinc-200 pb-3">
+                <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-zinc-100">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("setup")}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                      activeTab === "setup"
+                        ? "bg-white text-zinc-900 shadow-2xs"
+                        : "text-zinc-600 hover:text-zinc-900"
+                    }`}
+                  >
+                    <Code2 className="w-3.5 h-3.5" />
+                    <span>Setup &amp; Preview</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab("analytics");
+                      fetchAnalytics(bot.id);
+                    }}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                      activeTab === "analytics"
+                        ? "bg-white text-zinc-900 shadow-2xs"
+                        : "text-zinc-600 hover:text-zinc-900"
+                    }`}
+                  >
+                    <BarChart3 className="w-3.5 h-3.5" />
+                    <span>Analytics &amp; Gaps</span>
+                  </button>
+                </div>
+
+                {activeTab === "analytics" && (
+                  <button
+                    type="button"
+                    onClick={() => fetchAnalytics(bot.id)}
+                    disabled={isLoadingAnalytics}
+                    className="inline-flex items-center gap-1 text-xs text-zinc-500 hover:text-zinc-900 cursor-pointer disabled:opacity-50"
+                  >
+                    <RefreshCw
+                      className={`w-3.5 h-3.5 ${
+                        isLoadingAnalytics ? "animate-spin" : ""
+                      }`}
+                    />
+                    <span>Refresh</span>
+                  </button>
+                )}
+              </div>
+
+              {activeTab === "analytics" ? (
+                isLoadingAnalytics && !analytics ? (
+                  <div className="py-16 flex flex-col items-center justify-center text-zinc-400 gap-2">
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                    <span className="text-xs">Loading widget analytics...</span>
+                  </div>
+                ) : (
+                  <div className="space-y-5">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                      <div className="p-3.5 rounded-xl border border-zinc-200 bg-zinc-50/60">
+                        <p className="text-[11px] text-zinc-500">Total Questions</p>
+                        <p className="text-lg font-semibold text-zinc-900 mt-0.5">
+                          {analytics?.totalQuestions ?? 0}
+                        </p>
+                      </div>
+                      <div className="p-3.5 rounded-xl border border-zinc-200 bg-zinc-50/60">
+                        <p className="text-[11px] text-zinc-500">Resolution Rate</p>
+                        <p className="text-lg font-semibold text-emerald-700 mt-0.5">
+                          {analytics?.resolutionRate ?? 100}%
+                        </p>
+                      </div>
+                      <div className="p-3.5 rounded-xl border border-zinc-200 bg-zinc-50/60">
+                        <p className="text-[11px] text-zinc-500">Unanswered</p>
+                        <p className="text-lg font-semibold text-amber-700 mt-0.5">
+                          {analytics?.unansweredQuestions ?? 0}
+                        </p>
+                      </div>
+                      <div className="p-3.5 rounded-xl border border-zinc-200 bg-zinc-50/60">
+                        <p className="text-[11px] text-zinc-500">Unique Visitors</p>
+                        <p className="text-lg font-semibold text-zinc-900 mt-0.5">
+                          {analytics?.uniqueVisitors ?? 0}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <h3 className="text-xs font-semibold text-zinc-800">
+                        Unanswered Questions Queue (PDF Knowledge Gaps)
+                      </h3>
+                      {!analytics || analytics.recentUnanswered.length === 0 ? (
+                        <p className="p-4 rounded-xl border border-zinc-200 bg-zinc-50/40 text-xs text-zinc-500">
+                          No unanswered visitor questions yet. Questions where your
+                          PDFs score below the 50% similarity threshold appear here.
+                        </p>
+                      ) : (
+                        <div className="divide-y divide-zinc-200 rounded-xl border border-zinc-200 overflow-hidden">
+                          {analytics.recentUnanswered.map((item) => (
+                            <div key={item.id} className="p-3 bg-white space-y-1">
+                              <p className="text-xs font-medium text-zinc-900">
+                                {item.question}
+                              </p>
+                              <div className="flex flex-wrap items-center gap-2 text-[11px] text-zinc-400">
+                                <span>
+                                  {new Date(item.createdAt).toLocaleString()}
+                                </span>
+                                {item.pageUrl && (
+                                  <span className="truncate max-w-[260px]">
+                                    · {item.pageUrl}
+                                  </span>
+                                )}
+                                {(item.city || item.country) && (
+                                  <span>
+                                    · {[item.city, item.country].filter(Boolean).join(", ")}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )
+              ) : (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               {/* Left Column: Config & Snippet */}
               <form onSubmit={handleSave} className="space-y-4">
@@ -425,6 +570,8 @@ export function EmbedSettingsModal({
                   />
                 </div>
               </div>
+            </div>
+              )}
             </div>
           )}
         </div>

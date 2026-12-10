@@ -14,6 +14,8 @@ export const widgetChatRequestSchema = z
       .array(chatMessageSchema)
       .min(1, "At least one message is required.")
       .max(20, "Conversation history limit exceeded (max 20 messages)."),
+    visitorId: z.string().trim().min(1).max(100).optional(),
+    pageUrl: z.string().trim().max(500).optional(),
   })
   .refine(
     (data) => data.messages[data.messages.length - 1]?.role === "user",

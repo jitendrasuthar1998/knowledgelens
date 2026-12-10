@@ -10,9 +10,21 @@ import {
   streamGeminiChat,
   normalizeSearchQueryToEnglish,
   formatGeminiError,
+  STREAM_ERROR_PREFIX,
 } from "@/lib/ai/gemini";
 import { generateEmbedding } from "@/lib/ai/embeddings";
 import { searchSimilarChunks } from "@/lib/db/documents";
+import {
+  hashVisitorIp,
+  upsertWidgetConversation,
+  logWidgetMessage,
+} from "@/lib/db/widget-analytics";
+import {
+  normalizeCacheQuestion,
+  findExactCachedAnswer,
+  findSemanticCachedAnswer,
+  saveCachedAnswer,
+} from "@/lib/db/widget-cache";
 import {
   buildRagSystemInstruction,
   buildAbstentionInstruction,
@@ -82,7 +94,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { botKey, messages } = validation.data;
+    const { botKey, messages, visitorId, pageUrl } = validation.data;
 
     // 1. Lookup bot configuration
     const bot = await getBotByPublicKey(botKey);
@@ -144,12 +156,95 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 4. Owner-scoped multi-PDF semantic retrieval (documentId = undefined)
+    // 4. Multi-layer cache + Owner-scoped multi-PDF semantic retrieval
     const latestUserMessage = messages[messages.length - 1].content;
+    const isStandalone = messages.length === 1;
+    const normalizedQuestion = isStandalone
+      ? normalizeCacheQuestion(latestUserMessage)
+      : "";
+
+    const country =
+      req.headers.get("x-vercel-ip-country") ||
+      req.headers.get("cf-ipcountry") ||
+      null;
+    const city = req.headers.get("x-vercel-ip-city") || null;
+    const userAgent = req.headers.get("user-agent")?.slice(0, 250) || null;
+    const ipHash = hashVisitorIp(ip);
+
+    const logCachedInteraction = (cachedAnswer: string, similarity: number) => {
+      upsertWidgetConversation({
+        botId: bot.id,
+        visitorId: visitorId || ipHash,
+        pageUrl: pageUrl || req.headers.get("referer") || null,
+        country,
+        city,
+        ipHash,
+        userAgent,
+      })
+        .then(async (convId) => {
+          await logWidgetMessage({
+            conversationId: convId,
+            role: "user",
+            content: latestUserMessage,
+            wasAnswered: true,
+            topSimilarity: similarity,
+          });
+          await logWidgetMessage({
+            conversationId: convId,
+            role: "assistant",
+            content: cachedAnswer,
+            wasAnswered: true,
+            topSimilarity: similarity,
+          });
+        })
+        .catch(() => {});
+    };
+
+    // Tier 1: Exact-Match Cache (0 embedding + 0 LLM cost)
+    if (isStandalone && normalizedQuestion) {
+      const exactAnswer = await findExactCachedAnswer(
+        bot.id,
+        normalizedQuestion
+      );
+      if (exactAnswer) {
+        logCachedInteraction(exactAnswer, 1.0);
+        return new Response(exactAnswer, {
+          status: 200,
+          headers: {
+            "Content-Type": "text/plain; charset=utf-8",
+            "Cache-Control": "no-cache, no-transform",
+            "X-Content-Type-Options": "nosniff",
+            "X-KnowledgeLens-Cache": "exact-hit",
+          },
+        });
+      }
+    }
+
     const retrievalQuery = await normalizeSearchQueryToEnglish(
       latestUserMessage
     );
     const queryEmbedding = await generateEmbedding(retrievalQuery);
+
+    // Tier 2: Semantic Cache (>= 0.92 cosine similarity, 0 LLM cost)
+    if (isStandalone && normalizedQuestion) {
+      const semanticHit = await findSemanticCachedAnswer(
+        bot.id,
+        queryEmbedding
+      );
+      if (semanticHit) {
+        logCachedInteraction(semanticHit.answer, semanticHit.similarity);
+        return new Response(semanticHit.answer, {
+          status: 200,
+          headers: {
+            "Content-Type": "text/plain; charset=utf-8",
+            "Cache-Control": "no-cache, no-transform",
+            "X-Content-Type-Options": "nosniff",
+            "X-KnowledgeLens-Cache": "semantic-hit",
+          },
+        });
+      }
+    }
+
     const rawChunks = await searchSimilarChunks(
       queryEmbedding,
       5,
@@ -161,11 +256,38 @@ export async function POST(req: NextRequest) {
     const confidentChunks = rawChunks.filter(
       (chunk) => chunk.similarityScore >= RAG_SIMILARITY_THRESHOLD
     );
+    const wasAnswered = confidentChunks.length > 0;
+    const topSimilarity =
+      rawChunks.length > 0 ? rawChunks[0].similarityScore : null;
 
-    const systemInstruction =
-      confidentChunks.length > 0
-        ? buildRagSystemInstruction(confidentChunks)
-        : buildAbstentionInstruction(`${bot.name}'s knowledge base`);
+    const systemInstruction = wasAnswered
+      ? buildRagSystemInstruction(confidentChunks)
+      : buildAbstentionInstruction(`${bot.name}'s knowledge base`);
+
+    // 4b. Persist visitor conversation + user question asynchronously
+    const widgetConvPromise = upsertWidgetConversation({
+      botId: bot.id,
+      visitorId: visitorId || ipHash,
+      pageUrl: pageUrl || req.headers.get("referer") || null,
+      country,
+      city,
+      ipHash,
+      userAgent,
+    })
+      .then(async (convId) => {
+        await logWidgetMessage({
+          conversationId: convId,
+          role: "user",
+          content: latestUserMessage,
+          wasAnswered,
+          topSimilarity,
+        });
+        return convId;
+      })
+      .catch((err) => {
+        console.error("[Widget Analytics] Failed to log visitor message:", err);
+        return null;
+      });
 
     // 5. Stream grounded response
     const stream = await streamGeminiChat(
@@ -174,7 +296,55 @@ export async function POST(req: NextRequest) {
       systemInstruction
     );
 
-    return new Response(stream, {
+    const decoder = new TextDecoder("utf-8");
+    let assistantText = "";
+    const loggedStream = stream.pipeThrough(
+      new TransformStream<Uint8Array, Uint8Array>({
+        transform(chunk, controller) {
+          assistantText += decoder.decode(chunk, { stream: true });
+          controller.enqueue(chunk);
+        },
+        async flush() {
+          assistantText += decoder.decode();
+          const hasStreamError = assistantText.includes(STREAM_ERROR_PREFIX);
+          const cleanText = assistantText.split(STREAM_ERROR_PREFIX)[0].trim();
+          const convId = await widgetConvPromise;
+          if (convId && cleanText) {
+            await logWidgetMessage({
+              conversationId: convId,
+              role: "assistant",
+              content: cleanText,
+              wasAnswered,
+              topSimilarity,
+            }).catch((err) => {
+              console.error(
+                "[Widget Analytics] Failed to log assistant reply:",
+                err
+              );
+            });
+          }
+
+          if (
+            isStandalone &&
+            normalizedQuestion &&
+            wasAnswered &&
+            !hasStreamError &&
+            cleanText
+          ) {
+            saveCachedAnswer({
+              botId: bot.id,
+              normalizedQuestion,
+              embedding: queryEmbedding,
+              answer: cleanText,
+            }).catch((err) => {
+              console.error("[Widget Cache] Failed to cache answer:", err);
+            });
+          }
+        },
+      })
+    );
+
+    return new Response(loggedStream, {
       status: 200,
       headers: {
         "Content-Type": "text/plain; charset=utf-8",

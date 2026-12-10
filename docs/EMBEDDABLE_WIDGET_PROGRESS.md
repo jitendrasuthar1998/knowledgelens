@@ -12,8 +12,8 @@ Reference Architecture: [`docs/EMBEDDABLE_WIDGET_ARCHITECTURE.md`](./EMBEDDABLE_
 | **Step 4** | Embeddable Chat Page (`/embed/[botKey]`) + CSP `frame-ancestors` | `Done` | `src/app/embed/[botKey]/page.tsx`, `src/components/widget/EmbedChatWidget.tsx`, `next.config.ts` |
 | **Step 5** | Universal Vanilla JS Loader (`public/widget.js`) | `Done` | `public/widget.js` |
 | **Step 6** | Owner Dashboard "Embed Widget" Settings & Live Preview | `Done` | `src/components/widget/EmbedSettingsModal.tsx`, `src/components/chat/ChatShell.tsx` |
-| **Step 7** | Visitor Tracking, Analytics & Unanswered Questions | `Pending` | `widget_conversations`, `widget_messages`, analytics UI |
-| **Step 8** | Multi-Layer Exact + Semantic Response Caching & Auto-Invalidation | `Pending` | `widget_response_cache`, cache lookup/invalidation |
+| **Step 7** | Visitor Tracking, Analytics & Unanswered Questions | `Done` | `widget_conversations`, `widget_messages`, `src/lib/db/widget-analytics.ts`, `src/app/api/bots/[id]/analytics/route.ts` |
+| **Step 8** | Multi-Layer Exact + Semantic Response Caching & Auto-Invalidation | `Done` | `widget_response_cache`, `src/lib/db/widget-cache.ts`, `src/app/api/widget/chat/route.ts` |
 
 ---
 
@@ -47,11 +47,11 @@ Reference Architecture: [`docs/EMBEDDABLE_WIDGET_ARCHITECTURE.md`](./EMBEDDABLE_
 - [x] Show copyable `<script>` snippet and live widget preview
 
 ### Step 7: Visitor Analytics & Unanswered Questions
-- [ ] Add `widget_conversations` and `widget_messages` tables
-- [ ] Log visitor context (`visitor_id`, `page_url`, `country`, `city`, `ip_hash`, `was_answered`, `top_similarity`)
-- [ ] Build Owner Analytics view highlighting unanswered questions
+- [x] Add `widget_conversations` and `widget_messages` tables
+- [x] Log visitor context (`visitor_id`, `page_url`, `country`, `city`, `ip_hash`, `was_answered`, `top_similarity`)
+- [x] Build Owner Analytics view highlighting unanswered questions (`GET /api/bots/[id]/analytics` + Analytics tab in `EmbedSettingsModal`)
 
 ### Step 8: Multi-Layer Exact + Semantic Caching
-- [ ] Add `widget_response_cache` table with HNSW index
-- [ ] Implement 3-tier standalone query lookup (Exact match → `>= 0.92` semantic match → Full RAG)
-- [ ] Auto-invalidate bot cache on document upload (`POST /api/documents/upload`) or delete (`DELETE /api/documents/[id]`)
+- [x] Add `widget_response_cache` table with HNSW index
+- [x] Implement 3-tier standalone query lookup (Exact match → `>= 0.92` semantic match → Full RAG)
+- [x] Auto-invalidate bot cache on document upload (`POST /api/documents/upload`) or delete (`DELETE /api/documents/[id]`)

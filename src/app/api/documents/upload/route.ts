@@ -4,6 +4,7 @@ import { extractPdfText } from "@/lib/pdf/extractor";
 import { chunkDocumentPages } from "@/lib/ai/chunking";
 import { generateBatchEmbeddings } from "@/lib/ai/embeddings";
 import { saveDocumentWithVectors } from "@/lib/db/documents";
+import { invalidateBotCacheForUser } from "@/lib/db/widget-cache";
 import { requireAuth, UnauthorizedError } from "@/lib/auth/session";
 import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
 import { isDemoEmail } from "@/lib/demo/seed";
@@ -135,6 +136,9 @@ export async function POST(req: NextRequest) {
           embeddings,
           user.id
         );
+        await invalidateBotCacheForUser(user.id).catch((cacheErr) => {
+          console.error("[Widget Cache] Invalidation failed on upload:", cacheErr);
+        });
       } catch (dbErr: unknown) {
         const reason =
           dbErr instanceof Error ? dbErr.message : "Vector indexing failed.";
