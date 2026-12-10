@@ -6,6 +6,7 @@ import { generateBatchEmbeddings } from "@/lib/ai/embeddings";
 import { saveDocumentWithVectors } from "@/lib/db/documents";
 import { requireAuth, UnauthorizedError } from "@/lib/auth/session";
 import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
+import { isDemoEmail } from "@/lib/demo/seed";
 import {
   DocumentMetadata,
   DocumentUploadResponse,
@@ -15,6 +16,19 @@ import {
 export async function POST(req: NextRequest) {
   try {
     const user = await requireAuth();
+
+    if (isDemoEmail(user.email)) {
+      return NextResponse.json<DocumentUploadError>(
+        {
+          success: false,
+          error: "Forbidden",
+          message:
+            "Demo mode is read-only. Create a free account to upload your own PDFs.",
+          statusCode: 403,
+        },
+        { status: 403 }
+      );
+    }
 
     const rateLimit = checkRateLimit(`upload:${user.id}`, 5, 10 * 60_000);
     if (!rateLimit.allowed) {
@@ -122,8 +136,10 @@ export async function POST(req: NextRequest) {
           user.id
         );
       } catch (dbErr: unknown) {
-        console.error("Vector storage warning:", dbErr);
-        // Continue and return chunks even if vector persistence warning occurs
+        const reason =
+          dbErr instanceof Error ? dbErr.message : "Vector indexing failed.";
+        console.error("Vector storage error:", dbErr);
+        throw new Error(`Failed to index document vectors: ${reason}`);
       }
     }
 

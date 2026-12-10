@@ -142,7 +142,7 @@ export function DocumentUploader({ onUploadSuccess, disabled = false }: Document
               </>
             )}
           </p>
-          <p className="text-xs text-zinc-400">PDF up to 10MB</p>
+          <p className="text-xs text-zinc-400">PDF up to 4.5MB (10MB local)</p>
         </div>
       </div>
 
@@ -155,6 +155,17 @@ export function DocumentUploader({ onUploadSuccess, disabled = false }: Document
           </div>
         </div>
       )}
-            </div>
+
+      <p className="text-[11px] text-zinc-400 text-center">
+        Need a test file?{" "}
+        <a
+          href="/sample-handbook.pdf"
+          download="Employee_Handbook_2026.pdf"
+          className="text-zinc-600 underline underline-offset-2 hover:text-zinc-900"
+        >
+          Download sample PDF
+        </a>
+      </p>
+    </div>
           );
 }

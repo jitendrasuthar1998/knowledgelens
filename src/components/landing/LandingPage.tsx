@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import {
   FileText,
@@ -11,6 +11,7 @@ import {
   ArrowRight,
   BookOpen,
   AlertCircle,
+  Loader2,
 } from "lucide-react";
 
 type DemoTab = "cited" | "abstention" | "source";
@@ -81,9 +82,9 @@ const VALUE_CARDS = [
   },
   {
     icon: CheckCircle2,
-    title: "Never Makes Things Up",
+    title: "Strict Document-Only Mode",
     description:
-      "If the answer isn't inside your uploaded documents, the assistant clearly says so instead of guessing or inventing facts.",
+      "General off-topic chat is disabled. If an answer isn't inside your uploaded PDF, the assistant safely abstains instead of guessing.",
   },
   {
     icon: Lock,
@@ -95,7 +96,7 @@ const VALUE_CARDS = [
     icon: ShieldCheck,
     title: "Built-In Safety & Limits",
     description:
-      "Blocks corrupted or disguised files, defends against prompt-injection tricks inside PDFs, and rate-limits spam requests.",
+      "Includes a read-only sandboxed demo (5 msgs / 15 min), PDF signature validation, prompt-injection defense, and per-user rate limits.",
   },
 ];
 
@@ -130,8 +131,41 @@ const TECH_STACK = [
 
 export function LandingPage() {
   const [activeTab, setActiveTab] = useState<DemoTab>("cited");
+  const [isStartingDemo, setIsStartingDemo] = useState(false);
+  const [demoError, setDemoError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const resetLoading = () => setIsStartingDemo(false);
+    window.addEventListener("pageshow", resetLoading);
+    return () => {
+      window.removeEventListener("pageshow", resetLoading);
+      setIsStartingDemo(false);
+    };
+  }, []);
+
   const currentDemo =
     DEMO_TABS.find((t) => t.id === activeTab) ?? DEMO_TABS[0];
+
+  const handleStartDemo = async () => {
+    setDemoError(null);
+    setIsStartingDemo(true);
+    try {
+      const res = await fetch("/api/auth/demo", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || "Unable to start instant demo.");
+      }
+      const target = data.demoDocumentId
+        ? `/chat?demo=${encodeURIComponent(data.demoDocumentId)}`
+        : "/chat";
+      window.location.assign(target);
+    } catch (err: unknown) {
+      setDemoError(
+        err instanceof Error ? err.message : "Unable to start instant demo."
+      );
+      setIsStartingDemo(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-white text-zinc-900">
@@ -197,20 +231,55 @@ export function LandingPage() {
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
+              <button
+                type="button"
+                onClick={handleStartDemo}
+                disabled={isStartingDemo}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-sm font-medium transition-colors disabled:opacity-60 cursor-pointer"
+              >
+                {isStartingDemo ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Opening demo workspace...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Try instant demo</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </>
+                )}
+              </button>
               <Link
                 href="/signup"
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-sm font-medium transition-colors"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700 text-sm font-medium transition-colors"
               >
                 <span>Create free account</span>
-                <ArrowRight className="w-4 h-4" />
               </Link>
               <Link
                 href="/login"
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700 text-sm font-medium transition-colors"
+                className="inline-flex items-center px-3 py-2.5 text-sm font-medium text-zinc-500 hover:text-zinc-900 transition-colors"
               >
                 <span>Sign in</span>
               </Link>
             </div>
+            <p className="text-xs text-zinc-500">
+              Instant demo loads a read-only workspace with{" "}
+              <span className="font-medium text-zinc-700">
+                Employee_Handbook_2026.pdf
+              </span>{" "}
+              (no signup required · 5 queries / 15 min) ·{" "}
+              <a
+                href="/sample-handbook.pdf"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-zinc-800 underline underline-offset-2 hover:text-zinc-600"
+              >
+                Preview sample PDF
+              </a>
+            </p>
+            {demoError && (
+              <p className="text-xs text-red-600">{demoError}</p>
+            )}
           </div>
         </section>
 

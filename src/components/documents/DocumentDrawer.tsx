@@ -29,6 +29,7 @@ interface DocumentDrawerProps {
   selectingDocumentId: string | null;
   deletingDocumentId: string | null;
   errorMessage: string | null;
+  isDemoMode?: boolean;
   onDocumentLoaded: (res: DocumentUploadResponse) => void;
   onSelectDocument: (documentId: string) => void;
   onDeleteDocument: (documentId: string) => void;
@@ -45,6 +46,7 @@ export function DocumentDrawer({
   selectingDocumentId,
   deletingDocumentId,
   errorMessage,
+  isDemoMode = false,
   onDocumentLoaded,
   onSelectDocument,
   onDeleteDocument,
@@ -93,7 +95,7 @@ export function DocumentDrawer({
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-medium text-zinc-500">Library</h4>
-                {document && (
+                {document && !isDemoMode && (
                   <button
                     onClick={() => setShowUploader((prev) => !prev)}
                     className="flex items-center gap-1 text-xs font-medium text-zinc-700 hover:text-zinc-900 cursor-pointer"
@@ -151,19 +153,21 @@ export function DocumentDrawer({
                           </div>
                         </button>
 
-                        <button
-                          type="button"
-                          onClick={() => onDeleteDocument(doc.id)}
-                          disabled={isDeleting || isSelecting}
-                          className="p-1.5 rounded-lg text-zinc-400 hover:text-red-600 hover:bg-red-50 transition-colors disabled:opacity-50 cursor-pointer"
-                          title={`Delete ${doc.name}`}
-                        >
-                          {isDeleting ? (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin text-red-600" />
-                          ) : (
-                            <Trash2 className="w-3.5 h-3.5" />
-                          )}
-                        </button>
+                        {!isDemoMode && (
+                          <button
+                            type="button"
+                            onClick={() => onDeleteDocument(doc.id)}
+                            disabled={isDeleting || isSelecting}
+                            className="p-1.5 rounded-lg text-zinc-400 hover:text-red-600 hover:bg-red-50 transition-colors disabled:opacity-50 cursor-pointer"
+                            title={`Delete ${doc.name}`}
+                          >
+                            {isDeleting ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin text-red-600" />
+                            ) : (
+                              <Trash2 className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                        )}
                       </div>
                     );
                   })}
@@ -172,8 +176,14 @@ export function DocumentDrawer({
             </div>
           )}
 
-          {(!document || showUploader) && (
-            <DocumentUploader onUploadSuccess={handleUploadSuccess} />
+          {isDemoMode ? (
+            <div className="p-3 rounded-xl border border-zinc-200 bg-zinc-50 text-xs text-zinc-600">
+              Demo mode is read-only. Create a free account to upload or delete your own PDFs.
+            </div>
+          ) : (
+            (!document || showUploader) && (
+              <DocumentUploader onUploadSuccess={handleUploadSuccess} />
+            )
           )}
 
           {document && (

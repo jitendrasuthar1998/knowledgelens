@@ -2,6 +2,7 @@ import { NextRequest, NextResponse, connection } from "next/server";
 import { z } from "zod";
 import { listConversations, createConversation } from "@/lib/db/conversations";
 import { requireAuth, UnauthorizedError } from "@/lib/auth/session";
+import { isDemoEmail } from "@/lib/demo/seed";
 
 const createConversationSchema = z.object({
   title: z.string().trim().min(1).max(120).optional(),
@@ -13,7 +14,7 @@ export async function GET() {
   try {
     const user = await requireAuth();
 
-    if (!process.env.DATABASE_URL) {
+    if (isDemoEmail(user.email) || !process.env.DATABASE_URL) {
       return NextResponse.json(
         { success: true, conversations: [] },
         { status: 200 }
@@ -52,6 +53,17 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   try {
     const user = await requireAuth();
+
+    if (isDemoEmail(user.email)) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Forbidden",
+          message: "Demo conversations are session-only and not persisted.",
+        },
+        { status: 403 }
+      );
+    }
 
     if (!process.env.DATABASE_URL) {
       return NextResponse.json(

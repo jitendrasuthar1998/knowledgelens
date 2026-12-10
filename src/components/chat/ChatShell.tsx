@@ -6,8 +6,9 @@ import React, {
   useState,
   useEffect,
   useCallback,
+  useRef,
 } from "react";
-import { useRouter, usePathname } from "next/navigation";
+import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { ConversationSidebar } from "@/components/chat/ConversationSidebar";
 import { DocumentDrawer } from "@/components/documents/DocumentDrawer";
 import { ConversationSummary } from "@/lib/db/conversations";
@@ -56,6 +57,8 @@ interface ChatShellProps {
 export function ChatShell({ initialUser, children }: ChatShellProps) {
   const router = useRouter();
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const demoDocId = searchParams.get("demo");
 
   const [user] = useState<SessionUser>(initialUser);
   const [documents, setDocuments] = useState<DocumentMetadata[]>([]);
@@ -95,6 +98,8 @@ export function ChatShell({ initialUser, children }: ChatShellProps) {
     }
   };
 
+  const initialConversationIdRef = useRef(activeConversationId);
+
   // Load documents & conversations ONCE for the entire /chat layout
   useEffect(() => {
     let isCancelled = false;
@@ -123,6 +128,30 @@ export function ChatShell({ initialUser, children }: ChatShellProps) {
           Array.isArray(docsData.documents)
         ) {
           setDocuments(docsData.documents);
+
+          if (demoDocId) {
+            const docRes = await fetch(`/api/documents/${demoDocId}`);
+            if (!isCancelled && docRes.ok) {
+              const docData = await docRes.json();
+              if (docData.success) {
+                setActiveDocument(docData.document);
+                setChunks(docData.chunks ?? []);
+                if (typeof window !== "undefined") {
+                  window.history.replaceState(null, "", "/chat");
+                }
+              }
+            }
+          } else if (!initialConversationIdRef.current && docsData.documents.length > 0) {
+            const firstDocId = docsData.documents[0].id;
+            const docRes = await fetch(`/api/documents/${firstDocId}`);
+            if (!isCancelled && docRes.ok) {
+              const docData = await docRes.json();
+              if (docData.success) {
+                setActiveDocument(docData.document);
+                setChunks(docData.chunks ?? []);
+              }
+            }
+          }
         }
 
         if (
@@ -147,7 +176,7 @@ export function ChatShell({ initialUser, children }: ChatShellProps) {
     return () => {
       isCancelled = true;
     };
-  }, [router]);
+  }, [router, demoDocId]);
 
   const loadDocumentById = useCallback(
     async (documentId: string) => {
@@ -209,8 +238,11 @@ export function ChatShell({ initialUser, children }: ChatShellProps) {
     router.push("/chat");
   }, [router]);
 
+  const isDemoMode = user.email === "demo@knowledgelens.app";
+
   const ensureConversation = useCallback(
     async (firstUserPrompt: string): Promise<string | null> => {
+      if (isDemoMode) return null;
       try {
         const res = await fetch("/api/conversations", {
           method: "POST",
@@ -237,7 +269,7 @@ export function ChatShell({ initialUser, children }: ChatShellProps) {
       }
       return null;
     },
-    [activeDocument]
+    [activeDocument, isDemoMode]
   );
 
   const handleSelectConversation = (id: string) => {
@@ -383,7 +415,11 @@ export function ChatShell({ initialUser, children }: ChatShellProps) {
                   onChange={(e) => handleSelectDocument(e.target.value)}
                   className="appearance-none pl-3 pr-7 py-1 rounded-lg text-xs font-medium bg-zinc-50 border border-zinc-200 text-zinc-700 hover:border-zinc-300 focus:outline-none focus:border-zinc-400 max-w-[200px] truncate cursor-pointer disabled:opacity-60"
                 >
-                  <option value="">General chat</option>
+                  {!activeDocument && (
+                    <option value="" disabled>
+                      Select a PDF...
+                    </option>
+                  )}
                   {documents.map((doc) => (
                     <option key={doc.id} value={doc.id}>
                       {doc.name}
@@ -479,6 +515,7 @@ export function ChatShell({ initialUser, children }: ChatShellProps) {
           selectingDocumentId={selectingDocumentId}
           deletingDocumentId={deletingDocumentId}
           errorMessage={documentError}
+          isDemoMode={isDemoMode}
           onDocumentLoaded={handleDocumentLoaded}
           onSelectDocument={handleSelectDocument}
           onDeleteDocument={handleDeleteDocument}

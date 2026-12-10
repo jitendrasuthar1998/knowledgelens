@@ -3,16 +3,22 @@ import { chatRequestSchema } from "@/lib/validation/chat";
 import {
   streamGeminiChat,
   normalizeSearchQueryToEnglish,
+  formatGeminiError,
+  STREAM_ERROR_PREFIX,
 } from "@/lib/ai/gemini";
 import { generateEmbedding } from "@/lib/ai/embeddings";
 import { searchSimilarChunks } from "@/lib/db/documents";
 import { appendMessage } from "@/lib/db/conversations";
 import { requireAuth, UnauthorizedError } from "@/lib/auth/session";
-import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
+import {
+  checkRateLimit,
+  getClientIp,
+  rateLimitResponse,
+} from "@/lib/rate-limit";
+import { isDemoEmail } from "@/lib/demo/seed";
 import {
   buildRagSystemInstruction,
   buildAbstentionInstruction,
-  DEFAULT_CHAT_INSTRUCTION,
   RAG_SIMILARITY_THRESHOLD,
 } from "@/lib/ai/rag";
 import { ChatErrorResponse } from "@/types/chat";
@@ -20,12 +26,17 @@ import { ChatErrorResponse } from "@/types/chat";
 export async function POST(req: NextRequest) {
   try {
     const user = await requireAuth();
+    const isDemo = isDemoEmail(user.email);
 
-    const rateLimit = checkRateLimit(`chat:${user.id}`, 20, 60_000);
+    const rateLimit = isDemo
+      ? checkRateLimit(`demo-chat:${getClientIp(req)}`, 5, 15 * 60_000)
+      : checkRateLimit(`chat:${user.id}`, 20, 60_000);
     if (!rateLimit.allowed) {
       return rateLimitResponse(
         rateLimit.retryAfterSeconds,
-        `Rate limit exceeded. Please wait ${rateLimit.retryAfterSeconds}s before sending more messages.`
+        isDemo
+          ? `Demo limit reached (5 messages / 15 min). Sign up free for higher limits, or wait ${rateLimit.retryAfterSeconds}s.`
+          : `Rate limit exceeded. Please wait ${rateLimit.retryAfterSeconds}s before sending more messages.`
       );
     }
 
@@ -66,7 +77,7 @@ export async function POST(req: NextRequest) {
 
     // 3. Run user message persistence and RAG retrieval in parallel to minimize TTFT
     const saveUserMessagePromise =
-      conversationId && process.env.DATABASE_URL
+      !isDemo && conversationId && process.env.DATABASE_URL
         ? appendMessage({
             conversationId,
             userId: user.id,
@@ -79,40 +90,32 @@ export async function POST(req: NextRequest) {
         : Promise.resolve(null);
 
     const resolveRagInstructionPromise = async (): Promise<string> => {
-      if (!documentId || !process.env.DATABASE_URL) {
-        return DEFAULT_CHAT_INSTRUCTION;
+      if (!process.env.DATABASE_URL) {
+        throw new Error("Database is not configured for document retrieval.");
       }
 
-      try {
-        const retrievalQuery = await normalizeSearchQueryToEnglish(
-          latestUserMessage
-        );
-        const queryEmbedding = await generateEmbedding(retrievalQuery);
-        const rawChunks = await searchSimilarChunks(
-          queryEmbedding,
-          5,
-          documentId,
-          0,
-          user.id
-        );
+      const retrievalQuery = await normalizeSearchQueryToEnglish(
+        latestUserMessage
+      );
+      const queryEmbedding = await generateEmbedding(retrievalQuery);
+      const rawChunks = await searchSimilarChunks(
+        queryEmbedding,
+        5,
+        documentId,
+        0,
+        user.id
+      );
 
-        const confidentChunks = rawChunks.filter(
-          (chunk) => chunk.similarityScore >= RAG_SIMILARITY_THRESHOLD
-        );
+      const confidentChunks = rawChunks.filter(
+        (chunk) => chunk.similarityScore >= RAG_SIMILARITY_THRESHOLD
+      );
 
-        if (confidentChunks.length > 0) {
-          return buildRagSystemInstruction(confidentChunks);
-        }
-
-        const docName = rawChunks[0]?.documentName;
-        return buildAbstentionInstruction(docName);
-      } catch (ragErr) {
-        console.error(
-          "[RAG] RAG retrieval error (falling back to default):",
-          ragErr
-        );
-        return DEFAULT_CHAT_INSTRUCTION;
+      if (confidentChunks.length > 0) {
+        return buildRagSystemInstruction(confidentChunks);
       }
+
+      const docName = rawChunks[0]?.documentName;
+      return buildAbstentionInstruction(docName);
     };
 
     const [, systemInstruction] = await Promise.all([
@@ -125,7 +128,7 @@ export async function POST(req: NextRequest) {
 
     // Persist assistant response after stream completes when conversationId is provided
     const outputStream =
-      conversationId && process.env.DATABASE_URL
+      !isDemo && conversationId && process.env.DATABASE_URL
         ? (() => {
             const decoder = new TextDecoder("utf-8");
             let assistantText = "";
@@ -137,13 +140,16 @@ export async function POST(req: NextRequest) {
                 },
                 async flush() {
                   assistantText += decoder.decode();
-                  if (assistantText.trim()) {
+                  const cleanText = assistantText
+                    .split(STREAM_ERROR_PREFIX)[0]
+                    .trim();
+                  if (cleanText) {
                     try {
                       await appendMessage({
                         conversationId,
                         userId: user.id,
                         role: "assistant",
-                        content: assistantText,
+                        content: cleanText,
                       });
                     } catch (dbErr) {
                       console.error(
@@ -179,15 +185,20 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const err = error as Error;
-    const message = err.message || "Internal server error occurred.";
-
-    const isConfigError = message.includes("GEMINI_API_KEY is not configured");
-    const statusCode = isConfigError ? 503 : 500;
+    const formatted = formatGeminiError(error);
+    const err = error as Error & { statusCode?: number };
+    const statusCode = err.statusCode || formatted.statusCode;
+    const message =
+      statusCode === 500 && err.message ? err.message : formatted.message;
 
     return NextResponse.json<ChatErrorResponse>(
       {
-        error: isConfigError ? "Service Unavailable" : "Internal Server Error",
+        error:
+          statusCode === 503
+            ? "Service Unavailable"
+            : statusCode === 429
+            ? "Too Many Requests"
+            : "Internal Server Error",
         message,
         statusCode,
       },

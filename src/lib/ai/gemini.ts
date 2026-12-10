@@ -6,6 +6,61 @@ export const DEFAULT_SYSTEM_INSTRUCTION = `You are KnowledgeLens, an AI Document
 Keep responses concise, well - structured, and factual.
 If you are unsure of an answer, state that clearly rather than inventing facts.`;
 
+export const STREAM_ERROR_PREFIX = "__KL_ERROR__:";
+
+export function formatGeminiError(error: unknown): {
+  message: string;
+  statusCode: number;
+} {
+  const err = error as { status?: number; message?: string };
+  const raw = err?.message || "";
+
+  if (
+    err?.status === 503 ||
+    raw.includes("UNAVAILABLE") ||
+    raw.toLowerCase().includes("high demand")
+  ) {
+    return {
+      statusCode: 503,
+      message:
+        "The AI model is currently experiencing high demand. Please wait a few seconds and try again.",
+    };
+  }
+
+  if (
+    err?.status === 429 ||
+    raw.includes("RESOURCE_EXHAUSTED") ||
+    raw.toLowerCase().includes("quota") ||
+    raw.toLowerCase().includes("rate limit")
+  ) {
+    return {
+      statusCode: 429,
+      message:
+        "AI rate limit reached. Please wait a moment before sending another message.",
+    };
+  }
+
+  if (err?.status === 400 || raw.includes("API key not valid")) {
+    return {
+      statusCode: 503,
+      message: "Invalid Gemini API key configuration.",
+    };
+  }
+
+  if (raw.includes("GEMINI_API_KEY is not configured")) {
+    return {
+      statusCode: 503,
+      message: raw,
+    };
+  }
+
+  return {
+    statusCode: 500,
+    message:
+      "The AI service encountered a temporary error. Please try again.",
+  };
+}
+
 function getGeminiClient(): GoogleGenAI {
   const apiKey = process.env.GEMINI_API_KEY;
 
@@ -160,17 +215,27 @@ export async function streamGeminiChat(
     parts: [{ text: msg.content }],
   }));
 
-  const responseStream = await ai.models.generateContentStream({
-    model: modelName,
-    contents,
-    config: {
-      systemInstruction: systemInstruction || DEFAULT_SYSTEM_INSTRUCTION,
-      temperature: 0.2,
-      ...(modelName.includes("2.5")
-        ? { thinkingConfig: { thinkingBudget: 0 } }
-        : {}),
-    },
-  });
+  let responseStream;
+  try {
+    responseStream = await ai.models.generateContentStream({
+      model: modelName,
+      contents,
+      config: {
+        systemInstruction: systemInstruction || DEFAULT_SYSTEM_INSTRUCTION,
+        temperature: 0.2,
+        ...(modelName.includes("2.5")
+          ? { thinkingConfig: { thinkingBudget: 0 } }
+          : {}),
+      },
+    });
+  } catch (err) {
+    const formatted = formatGeminiError(err);
+    const wrapped = new Error(formatted.message) as Error & {
+      statusCode?: number;
+    };
+    wrapped.statusCode = formatted.statusCode;
+    throw wrapped;
+  }
 
   const encoder = new TextEncoder();
 
@@ -191,7 +256,12 @@ export async function streamGeminiChat(
         }
         controller.close();
       } catch (err) {
-        controller.error(err);
+        const formatted = formatGeminiError(err);
+        console.error("[Gemini Stream Error]:", err);
+        controller.enqueue(
+          encoder.encode(`\n${STREAM_ERROR_PREFIX}${formatted.message}`)
+        );
+        controller.close();
       }
     },
     cancel() {

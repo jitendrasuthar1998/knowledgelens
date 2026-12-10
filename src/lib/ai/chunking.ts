@@ -1,7 +1,7 @@
 import type { DocumentChunk, DocumentPage, ChunkingOptions } from "@/types/document";
 
 export const DEFAULT_CHUNK_SIZE = 600; // Target character length per chunk
-export const DEFAULT_CHUNK_OVERLAP = 0; // Default to 0 for clean, non-repeating distinct chunks
+export const DEFAULT_CHUNK_OVERLAP = 120; // Sliding overlap to preserve context across boundaries
 
 const HIERARCHICAL_SEPARATORS = ["\n\n", "\n", ". ", "? ", "! ", " ", ""];
 

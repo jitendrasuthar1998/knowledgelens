@@ -16,11 +16,10 @@ export const chatRequestSchema = z.object({
     .array(chatMessageSchema)
     .min(1, "At least one message is required")
     .max(20, "Conversation history limit exceeded (max 20 messages)"),
-  // Optional: When a document is loaded, the client passes its ID for vector retrieval
+  // Required: Every chat request must target a specific uploaded PDF document
   documentId: z
-    .string()
-    .uuid("documentId must be a valid UUID.")
-    .optional(),
+    .string({ message: "Please select a PDF document before chatting." })
+    .uuid("documentId must be a valid UUID."),
   // Optional: When chatting inside a persisted conversation, save messages to PostgreSQL
   conversationId: z
     .string()

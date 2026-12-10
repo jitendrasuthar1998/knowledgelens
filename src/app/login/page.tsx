@@ -12,6 +12,30 @@ interface LoginFormState {
 
 export default function LoginPage() {
   const router = useRouter();
+  const [isStartingDemo, setIsStartingDemo] = React.useState(false);
+  const [demoError, setDemoError] = React.useState<string | null>(null);
+
+  const handleStartDemo = async () => {
+    setDemoError(null);
+    setIsStartingDemo(true);
+    try {
+      const res = await fetch("/api/auth/demo", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || "Unable to start demo.");
+      }
+      const target = data.demoDocumentId
+        ? `/chat?demo=${encodeURIComponent(data.demoDocumentId)}`
+        : "/chat";
+      router.push(target);
+      router.refresh();
+    } catch (err: unknown) {
+      setDemoError(
+        err instanceof Error ? err.message : "Unable to start demo."
+      );
+      setIsStartingDemo(false);
+    }
+  };
 
   const [state, formAction, isPending] = useActionState<
     LoginFormState,
@@ -65,10 +89,10 @@ export default function LoginPage() {
         </div>
 
         <div className="bg-white border border-zinc-200 rounded-xl p-6 space-y-4">
-          {state.error && (
+          {(state.error || demoError) && (
             <div className="flex items-start gap-2 p-3 rounded-lg border border-red-200 bg-red-50 text-red-700 text-xs">
               <AlertCircle className="w-4 h-4 text-red-600 flex-shrink-0 mt-0.5" />
-              <span>{state.error}</span>
+              <span>{state.error || demoError}</span>
             </div>
           )}
 
@@ -112,7 +136,7 @@ export default function LoginPage() {
 
             <button
               type="submit"
-              disabled={isPending}
+              disabled={isPending || isStartingDemo}
               className="w-full flex items-center justify-center gap-2 py-2 px-4 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-sm font-medium transition-colors disabled:opacity-60 cursor-pointer"
             >
               {isPending ? (
@@ -125,6 +149,28 @@ export default function LoginPage() {
               )}
             </button>
           </form>
+
+          <div className="relative flex items-center py-1">
+            <div className="flex-grow border-t border-zinc-200" />
+            <span className="px-2.5 text-[11px] text-zinc-400">or</span>
+            <div className="flex-grow border-t border-zinc-200" />
+          </div>
+
+          <button
+            type="button"
+            onClick={handleStartDemo}
+            disabled={isPending || isStartingDemo}
+            className="w-full flex items-center justify-center gap-2 py-2 px-4 rounded-lg border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 text-zinc-800 text-xs font-medium transition-colors disabled:opacity-60 cursor-pointer"
+          >
+            {isStartingDemo ? (
+              <>
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <span>Preparing demo...</span>
+              </>
+            ) : (
+              <span>Try instant demo (no signup)</span>
+            )}
+          </button>
         </div>
 
         <p className="text-center text-xs text-zinc-500">

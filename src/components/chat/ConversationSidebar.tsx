@@ -80,9 +80,9 @@ export function ConversationSidebar({
         <div className="overflow-y-auto px-2.5 py-2 space-y-0.5">
           <div
             className="px-2 py-1.5 text-[11px] font-medium text-zinc-400 truncate"
-            title={activeDocumentName || "General"}
+            title={activeDocumentName || "No document selected"}
           >
-            {activeDocumentName ? activeDocumentName : "General"}
+            {activeDocumentName ? activeDocumentName : "No document selected"}
           </div>
 
           {isLoading ? (

@@ -6,6 +6,7 @@ import {
   deleteDocument,
 } from "@/lib/db/documents";
 import { requireAuth, UnauthorizedError } from "@/lib/auth/session";
+import { isDemoEmail } from "@/lib/demo/seed";
 
 const uuidSchema = z.string().uuid();
 
@@ -91,6 +92,17 @@ export async function DELETE(
   ) {
     try {
       const user = await requireAuth();
+      if (isDemoEmail(user.email)) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Forbidden",
+            message: "Demo mode is read-only. Sample documents cannot be deleted.",
+          },
+          { status: 403 }
+        );
+      }
+
       const { id } = await ctx.params;
 
       if (!uuidSchema.safeParse(id).success) {

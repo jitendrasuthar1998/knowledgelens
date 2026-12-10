@@ -79,6 +79,11 @@ export function useStreamingChat({
       return;
     }
 
+    if (!activeDocumentId) {
+      setError("Please select or upload a PDF document before chatting.");
+      return;
+    }
+
     setError(null);
 
     const userMessage: ChatMessage = {
@@ -157,7 +162,8 @@ export function useStreamingChat({
 
           if (frameRef.current === null) {
             frameRef.current = requestAnimationFrame(() => {
-              setActiveStream(bufferRef.current);
+              const displayText = bufferRef.current.split("__KL_ERROR__:")[0];
+              setActiveStream(displayText);
               frameRef.current = null;
             });
           }
@@ -166,6 +172,35 @@ export function useStreamingChat({
         if (frameRef.current !== null) {
           cancelAnimationFrame(frameRef.current);
           frameRef.current = null;
+        }
+
+        const errorMarkerIndex = bufferRef.current.indexOf("__KL_ERROR__:");
+        if (errorMarkerIndex !== -1) {
+          const streamErrorMessage = bufferRef.current
+            .slice(errorMarkerIndex + "__KL_ERROR__:".length)
+            .trim();
+          const partialReply = bufferRef.current
+            .slice(0, errorMarkerIndex)
+            .trim();
+
+          if (partialReply) {
+            setMessages((prev) => [
+              ...prev,
+              {
+                id: assistantMsgId,
+                role: "assistant",
+                content: partialReply,
+                createdAt: new Date().toLocaleTimeString([], {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                }),
+              },
+            ]);
+          }
+          throw new Error(
+            streamErrorMessage ||
+              "The AI model is currently busy. Please try again in a moment."
+          );
         }
 
         const finalReply = bufferRef.current;
@@ -214,8 +249,16 @@ export function useStreamingChat({
         setActiveStream("");
         bufferRef.current = "";
       } else {
+        const rawMsg =
+          err instanceof Error ? err.message : "An unexpected error occurred.";
+        const isNetworkDrop =
+          /^(network error|failed to fetch|load failed|networkerror)/i.test(
+            rawMsg.trim()
+          );
         setError(
-          err instanceof Error ? err.message : "An unexpected error occurred."
+          isNetworkDrop
+            ? "Connection interrupted while receiving the AI response. The model may be experiencing high demand — please try again."
+            : rawMsg
         );
       }
     } finally {

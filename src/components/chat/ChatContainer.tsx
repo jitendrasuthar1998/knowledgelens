@@ -15,11 +15,11 @@ import { ChatInput } from "./ChatInput";
 import { AssistantReplySkeleton } from "@/components/ui/Skeletons";
 import { AlertCircle, Trash2, FileText, Paperclip, Plus } from "lucide-react";
 
-const SUGGESTED_PROMPTS = [
-  "Explain how RAG (Retrieval-Augmented Generation) works in simple terms.",
-  "What is the difference between a Vector Embedding and Keyword Search?",
-  "Why do Large Language Models hallucinate, and how do we prevent it?",
-  "What are tokens and context windows in LLMs?",
+const DOCUMENT_PROMPTS = [
+  "What is the annual learning and home-office stipend?",
+  "How many days of notice are required before parental leave?",
+  "What are the remote work core collaboration hours?",
+  "What is the company's stock ticker symbol on NASDAQ?",
 ];
 
 interface ChatContainerProps {
@@ -129,26 +129,59 @@ export function ChatContainer({
               <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-zinc-900">
                 {activeDocument
                   ? `Ask about ${activeDocument.name}`
-                  : "What would you like to know?"}
+                  : "Select or upload a PDF to start"}
               </h1>
               <p className="text-sm text-zinc-500">
-                {activeDocument
-                  ? "Answers are grounded in this document with page citations."
-                  : "Start a conversation or attach a PDF from the top bar."}
+                {activeDocument ? (
+                  <>
+                    <span className="font-medium text-zinc-700">
+                      {activeDocument.name}
+                    </span>{" "}
+                    is loaded and ready — ask a question below or pick a prompt.
+                    {activeDocument.name === "Employee_Handbook_2026.pdf" && (
+                      <>
+                        {" "}
+                        <a
+                          href="/sample-handbook.pdf"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-zinc-900 underline underline-offset-2 hover:text-zinc-600"
+                        >
+                          View sample PDF
+                        </a>
+                      </>
+                    )}
+                  </>
+                ) : (
+                  "KnowledgeLens only answers questions grounded in your uploaded PDF documents."
+                )}
               </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full text-left">
-              {SUGGESTED_PROMPTS.map((prompt, idx) => (
+            {activeDocument ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full text-left">
+                {DOCUMENT_PROMPTS.map((prompt, idx) => (
+                  <button
+                    key={idx}
+                    onClick={() => setInput(prompt)}
+                    className="p-3.5 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 hover:border-zinc-300 text-xs text-zinc-700 leading-relaxed transition-colors text-left cursor-pointer"
+                  >
+                    {prompt}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              onOpenDocumentDrawer && (
                 <button
-                  key={idx}
-                  onClick={() => setInput(prompt)}
-                  className="p-3.5 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 hover:border-zinc-300 text-xs text-zinc-700 leading-relaxed transition-colors text-left cursor-pointer"
+                  type="button"
+                  onClick={onOpenDocumentDrawer}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-medium transition-colors cursor-pointer"
                 >
-                  {prompt}
+                  <Paperclip className="w-3.5 h-3.5" />
+                  <span>Select or upload a PDF</span>
                 </button>
-              ))}
-            </div>
+              )
+            )}
           </div>
         )}
 
@@ -214,11 +247,13 @@ export function ChatContainer({
           onStop={handleStopGeneration}
           isLoading={isLoading}
           isStreaming={isStreaming}
-          disabled={isConversationLimitReached}
+          disabled={isConversationLimitReached || !activeDocument}
           placeholder={
             isConversationLimitReached
               ? "Conversation limit reached — start a new chat"
-              : "Ask a question..."
+              : !activeDocument
+                ? "Select or upload a PDF document to ask questions..."
+                : "Ask a question..."
           }
         />
       </div>
