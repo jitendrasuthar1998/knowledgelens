@@ -21,11 +21,15 @@ CREATE TABLE IF NOT EXISTS documents (
   page_count INTEGER NOT NULL,
   chunk_count INTEGER NOT NULL,
   extracted_characters INTEGER NOT NULL,
+  purpose TEXT NOT NULL DEFAULT 'chat',
   uploaded_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 ALTER TABLE documents
   ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES users(id) ON DELETE CASCADE;
+
+ALTER TABLE documents
+  ADD COLUMN IF NOT EXISTS purpose TEXT NOT NULL DEFAULT 'chat';
 
 CREATE INDEX IF NOT EXISTS documents_user_id_idx ON documents(user_id);
 

@@ -250,7 +250,8 @@ export async function POST(req: NextRequest) {
       5,
       undefined,
       0,
-      bot.userId
+      bot.userId,
+      "widget"
     );
 
     const confidentChunks = rawChunks.filter(

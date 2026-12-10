@@ -93,6 +93,7 @@ export async function initializeDatabase(): Promise<void> {
           page_count INTEGER NOT NULL,
           chunk_count INTEGER NOT NULL,
           extracted_characters INTEGER NOT NULL,
+          purpose TEXT NOT NULL DEFAULT 'chat',
           uploaded_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
       `);
@@ -100,6 +101,11 @@ export async function initializeDatabase(): Promise<void> {
         await db.query(`
         ALTER TABLE documents
         ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES users(id) ON DELETE CASCADE;
+      `);
+
+        await db.query(`
+        ALTER TABLE documents
+        ADD COLUMN IF NOT EXISTS purpose TEXT NOT NULL DEFAULT 'chat';
       `);
 
         await db.query(`

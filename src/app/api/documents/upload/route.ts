@@ -3,7 +3,7 @@ import { validateFileBasics, validatePdfMagicBytes } from "@/lib/pdf/validation"
 import { extractPdfText } from "@/lib/pdf/extractor";
 import { chunkDocumentPages } from "@/lib/ai/chunking";
 import { generateBatchEmbeddings } from "@/lib/ai/embeddings";
-import { saveDocumentWithVectors } from "@/lib/db/documents";
+import { DocumentPurpose, saveDocumentWithVectors } from "@/lib/db/documents";
 import { invalidateBotCacheForUser } from "@/lib/db/widget-cache";
 import { requireAuth, UnauthorizedError } from "@/lib/auth/session";
 import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
@@ -56,6 +56,8 @@ export async function POST(req: NextRequest) {
     }
 
     const file = formData.get("file") as File | null;
+    const rawPurpose = formData.get("purpose");
+    const purpose: DocumentPurpose = rawPurpose === "widget" ? "widget" : "chat";
 
     // 2. File size and extension validation
     const basicValidation = validateFileBasics(file);
@@ -134,11 +136,14 @@ export async function POST(req: NextRequest) {
           documentMetadata,
           chunks,
           embeddings,
-          user.id
+          user.id,
+          purpose
         );
-        await invalidateBotCacheForUser(user.id).catch((cacheErr) => {
-          console.error("[Widget Cache] Invalidation failed on upload:", cacheErr);
-        });
+        if (purpose === "widget") {
+          await invalidateBotCacheForUser(user.id).catch((cacheErr) => {
+            console.error("[Widget Cache] Invalidation failed on upload:", cacheErr);
+          });
+        }
       } catch (dbErr: unknown) {
         const reason =
           dbErr instanceof Error ? dbErr.message : "Vector indexing failed.";

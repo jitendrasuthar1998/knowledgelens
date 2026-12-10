@@ -1,5 +1,11 @@
-import { extractText } from "unpdf";
 import type { DocumentPage } from "@/types/document";
+
+function ensureIteratorPolyfill(): void {
+  const g = globalThis as unknown as { Iterator?: unknown };
+  if (typeof g.Iterator === "undefined") {
+    g.Iterator = class Iterator {};
+  }
+}
 
 export interface ExtractedPdfResult {
   totalPages: number;
@@ -41,6 +47,8 @@ export function normalizeExtractedText(rawText: string): string {
 export async function extractPdfText(buffer: Uint8Array): Promise<ExtractedPdfResult> {
   let extractionResult;
   try {
+    ensureIteratorPolyfill();
+    const { extractText } = await import("unpdf");
     extractionResult = await extractText(buffer, { mergePages: false });
   } catch (err: unknown) {
     const errorMsg = err instanceof Error ? err.message : String(err);

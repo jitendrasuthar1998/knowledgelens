@@ -8,10 +8,10 @@ import React, {
   useCallback,
   useRef,
 } from "react";
+import Link from "next/link";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { ConversationSidebar } from "@/components/chat/ConversationSidebar";
 import { DocumentDrawer } from "@/components/documents/DocumentDrawer";
-import { EmbedSettingsModal } from "@/components/widget/EmbedSettingsModal";
 import { ConversationSummary } from "@/lib/db/conversations";
 import { SessionUser } from "@/lib/auth/session";
 import {
@@ -69,7 +69,6 @@ export function ChatShell({ initialUser, children }: ChatShellProps) {
   );
   const [chunks, setChunks] = useState<DocumentChunk[]>([]);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
-  const [isEmbedModalOpen, setIsEmbedModalOpen] = useState(false);
   const [isLoadingDocuments, setIsLoadingDocuments] = useState(true);
   const [selectingDocumentId, setSelectingDocumentId] = useState<string | null>(
     null
@@ -463,14 +462,14 @@ export function ChatShell({ initialUser, children }: ChatShellProps) {
               )}
             </button>
 
-            <button
-              onClick={() => setIsEmbedModalOpen(true)}
-              className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-zinc-100 text-zinc-700 hover:bg-zinc-200/80 transition-colors cursor-pointer"
-              title="Embed widget on your website"
+            <Link
+              href="/studio"
+              className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100 transition-colors"
+              title="Open Website Widget Studio"
             >
               <Code2 className="w-3.5 h-3.5" />
-              <span>Embed</span>
-            </button>
+              <span>Widget Studio</span>
+            </Link>
 
             <div className="flex items-center gap-1.5 pl-1 border-l border-zinc-200">
               <span
@@ -532,12 +531,6 @@ export function ChatShell({ initialUser, children }: ChatShellProps) {
           onSelectDocument={handleSelectDocument}
           onDeleteDocument={handleDeleteDocument}
           onDocumentRemoved={handleDocumentDeselected}
-        />
-
-        <EmbedSettingsModal
-          isOpen={isEmbedModalOpen}
-          onClose={() => setIsEmbedModalOpen(false)}
-          isDemoMode={isDemoMode}
         />
       </div>
     </ChatShellContext.Provider>

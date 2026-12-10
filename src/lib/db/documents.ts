@@ -1,6 +1,8 @@
 import { query, initializeDatabase } from "./index";
 import { DocumentMetadata, DocumentChunk } from "@/types/document";
 
+export type DocumentPurpose = "chat" | "widget";
+
 export interface RetrievedChunk extends DocumentChunk {
   similarityScore: number;
 }
@@ -12,7 +14,8 @@ export async function saveDocumentWithVectors(
   document: DocumentMetadata,
   chunks: DocumentChunk[],
   embeddings: number[][],
-  userId: string
+  userId: string,
+  purpose: DocumentPurpose = "chat"
 ): Promise<void> {
   await initializeDatabase();
 
@@ -22,11 +25,11 @@ export async function saveDocumentWithVectors(
     );
   }
 
-  // 1. Insert document record scoped to userId
+  // 1. Insert document record scoped to userId and purpose ('chat' | 'widget')
   await query(
     `
-    INSERT INTO documents (id, user_id, name, size, page_count, chunk_count, extracted_characters, uploaded_at)
-    VALUES ($1, $2::UUID, $3, $4, $5, $6, $7, $8)
+    INSERT INTO documents (id, user_id, name, size, page_count, chunk_count, extracted_characters, purpose, uploaded_at)
+    VALUES ($1, $2::UUID, $3, $4, $5, $6, $7, $8, $9)
     ON CONFLICT (id) DO UPDATE SET
       user_id = EXCLUDED.user_id,
       name = EXCLUDED.name,
@@ -34,6 +37,7 @@ export async function saveDocumentWithVectors(
       page_count = EXCLUDED.page_count,
       chunk_count = EXCLUDED.chunk_count,
       extracted_characters = EXCLUDED.extracted_characters,
+      purpose = EXCLUDED.purpose,
       uploaded_at = EXCLUDED.uploaded_at;
   `,
     [
@@ -44,6 +48,7 @@ export async function saveDocumentWithVectors(
       document.pageCount,
       document.chunkCount,
       document.extractedCharacters,
+      purpose,
       document.uploadedAt,
     ]
   );
@@ -90,7 +95,8 @@ export async function searchSimilarChunks(
   topK = 5,
   documentId?: string,
   minSimilarity = 0,
-  userId?: string
+  userId?: string,
+  purpose?: DocumentPurpose
 ): Promise<RetrievedChunk[]> {
   // Skip initializeDatabase() here — schema is already set up in Supabase.
   // Calling it on every RAG request causes DDL timeout on cold connections.
@@ -111,6 +117,7 @@ export async function searchSimilarChunks(
     INNER JOIN documents d ON d.id = dc.document_id
     WHERE ($2::UUID IS NULL OR dc.document_id = $2::UUID)
       AND ($4::UUID IS NULL OR d.user_id = $4::UUID)
+      AND ($5::TEXT IS NULL OR COALESCE(d.purpose, 'chat') = $5::TEXT)
     ORDER BY dc.embedding <=> $1::vector
     LIMIT $3;
   `;
@@ -125,7 +132,7 @@ export async function searchSimilarChunks(
     characterCount: number;
     tokenEstimate: number;
     similarityScore: string | number;
-}> (sql, [vectorString, documentId || null, topK, userId || null]);
+}> (sql, [vectorString, documentId || null, topK, userId || null, purpose || null]);
 
 return result.rows
   .map((row) => ({
@@ -138,7 +145,10 @@ return result.rows
 /**
  * Lists all uploaded documents for a specific user ordered by most recent first.
  */
-  export async function listDocuments(userId: string): Promise<DocumentMetadata[]> {
+  export async function listDocuments(
+    userId: string,
+    purpose: DocumentPurpose = "chat"
+  ): Promise<DocumentMetadata[]> {
     const result = await query<{
       id: string;
       name: string;
@@ -159,9 +169,10 @@ return result.rows
       uploaded_at AS "uploadedAt"
     FROM documents
     WHERE user_id = $1::UUID
+      AND COALESCE(purpose, 'chat') = $2::TEXT
     ORDER BY uploaded_at DESC;
         `,
-    [userId]
+    [userId, purpose]
   );
 
   return result.rows.map((row) => ({
