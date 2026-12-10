@@ -7,7 +7,7 @@ Reference Architecture: [`docs/EMBEDDABLE_WIDGET_ARCHITECTURE.md`](./EMBEDDABLE_
 | Step | Milestone | Status | Key Files |
 |---|---|---|---|
 | **Step 1** | Database Schema & Bot Helpers | `Done` | `src/lib/db/schema.sql`, `src/lib/db/index.ts`, `src/lib/db/bots.ts` |
-| **Step 2** | Owner Bot Management APIs (`GET/POST /api/bots`, `PATCH/DELETE /api/bots/[id]`) | `Pending` | `src/lib/validation/bot.ts`, `src/app/api/bots/**` |
+| **Step 2** | Owner Bot Management APIs (`GET/POST /api/bots`, `PATCH/DELETE /api/bots/[id]`) | `Done` | `src/lib/validation/bot.ts`, `src/app/api/bots/**` |
 | **Step 3** | Public Widget APIs (`GET /api/widget/[botKey]`, `POST /api/widget/chat`) | `Pending` | `src/app/api/widget/[botKey]/route.ts`, `src/app/api/widget/chat/route.ts` |
 | **Step 4** | Embeddable Chat Page (`/embed/[botKey]`) + CSP `frame-ancestors` | `Pending` | `src/app/embed/[botKey]/page.tsx`, `next.config.ts` |
 | **Step 5** | Universal Vanilla JS Loader (`public/widget.js`) | `Pending` | `public/widget.js` |
@@ -25,9 +25,9 @@ Reference Architecture: [`docs/EMBEDDABLE_WIDGET_ARCHITECTURE.md`](./EMBEDDABLE_
 - [x] Create `src/lib/db/bots.ts` (`createBot`, `listBotsByUser`, `getBotById`, `getBotByPublicKey`, `updateBot`, `deleteBot`)
 
 ### Step 2: Owner Bot Management APIs
-- [ ] Create Zod schemas for bot creation & updates (`src/lib/validation/bot.ts`)
-- [ ] Create `GET /api/bots` and `POST /api/bots` (protected with `requireAuth()`, block demo mode mutations)
-- [ ] Create `PATCH /api/bots/[id]` and `DELETE /api/bots/[id]` (owner-scoped)
+- [x] Create Zod schemas for bot creation & updates (`src/lib/validation/bot.ts`)
+- [x] Create `GET /api/bots` and `POST /api/bots` (protected with `requireAuth()`, block demo mode mutations)
+- [x] Create `PATCH /api/bots/[id]` and `DELETE /api/bots/[id]` (owner-scoped)
 
 ### Step 3: Public Widget APIs (Origin Check + IP Rate Limit + Multi-PDF RAG)
 - [ ] Create `GET /api/widget/[botKey]` returning only safe public config (`name`, `welcomeMessage`, `primaryColor`, `isActive`)
