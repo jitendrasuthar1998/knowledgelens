@@ -8,7 +8,7 @@ Reference Architecture: [`docs/EMBEDDABLE_WIDGET_ARCHITECTURE.md`](./EMBEDDABLE_
 |---|---|---|---|
 | **Step 1** | Database Schema & Bot Helpers | `Done` | `src/lib/db/schema.sql`, `src/lib/db/index.ts`, `src/lib/db/bots.ts` |
 | **Step 2** | Owner Bot Management APIs (`GET/POST /api/bots`, `PATCH/DELETE /api/bots/[id]`) | `Done` | `src/lib/validation/bot.ts`, `src/app/api/bots/**` |
-| **Step 3** | Public Widget APIs (`GET /api/widget/[botKey]`, `POST /api/widget/chat`) | `Pending` | `src/app/api/widget/[botKey]/route.ts`, `src/app/api/widget/chat/route.ts` |
+| **Step 3** | Public Widget APIs (`GET /api/widget/[botKey]`, `POST /api/widget/chat`) | `Done` | `src/app/api/widget/[botKey]/route.ts`, `src/app/api/widget/chat/route.ts` |
 | **Step 4** | Embeddable Chat Page (`/embed/[botKey]`) + CSP `frame-ancestors` | `Pending` | `src/app/embed/[botKey]/page.tsx`, `next.config.ts` |
 | **Step 5** | Universal Vanilla JS Loader (`public/widget.js`) | `Pending` | `public/widget.js` |
 | **Step 6** | Owner Dashboard "Embed Widget" Settings & Live Preview | `Pending` | `src/components/widget/**`, `src/components/chat/ChatShell.tsx` |
@@ -30,8 +30,8 @@ Reference Architecture: [`docs/EMBEDDABLE_WIDGET_ARCHITECTURE.md`](./EMBEDDABLE_
 - [x] Create `PATCH /api/bots/[id]` and `DELETE /api/bots/[id]` (owner-scoped)
 
 ### Step 3: Public Widget APIs (Origin Check + IP Rate Limit + Multi-PDF RAG)
-- [ ] Create `GET /api/widget/[botKey]` returning only safe public config (`name`, `welcomeMessage`, `primaryColor`, `isActive`)
-- [ ] Create `POST /api/widget/chat` with Origin/Referer whitelist check, IP rate limit (`checkRateLimit`), owner-scoped `searchSimilarChunks` across all owner PDFs (`documentId = undefined`), and `streamGeminiChat`
+- [x] Create `GET /api/widget/[botKey]` returning only safe public config (`name`, `welcomeMessage`, `primaryColor`, `isActive`)
+- [x] Create `POST /api/widget/chat` with Origin/Referer whitelist check, IP rate limit (`checkRateLimit`), owner-scoped `searchSimilarChunks` across all owner PDFs (`documentId = undefined`), and `streamGeminiChat`
 
 ### Step 4: Embeddable Chat Page (`/embed/[botKey]`) & CSP Headers
 - [ ] Build compact light-themed widget UI at `src/app/embed/[botKey]/page.tsx`

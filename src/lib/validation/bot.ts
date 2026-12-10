@@ -1,6 +1,27 @@
 import { z } from "zod";
+import { chatMessageSchema } from "./chat";
 
 export const botIdSchema = z.string().uuid("Invalid bot ID format.");
+export const botPublicKeySchema = z
+  .string()
+  .trim()
+  .regex(/^kl_pub_[a-zA-Z0-9_-]{8,64}$/, "Invalid widget key format.");
+
+export const widgetChatRequestSchema = z
+  .object({
+    botKey: botPublicKeySchema,
+    messages: z
+      .array(chatMessageSchema)
+      .min(1, "At least one message is required.")
+      .max(20, "Conversation history limit exceeded (max 20 messages)."),
+  })
+  .refine(
+    (data) => data.messages[data.messages.length - 1]?.role === "user",
+    {
+      message: "The last message in the conversation must be from the user.",
+      path: ["messages"],
+    }
+  );
 
 const hexColorSchema = z
   .string()
