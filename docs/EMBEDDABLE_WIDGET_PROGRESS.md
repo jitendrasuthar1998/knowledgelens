@@ -9,7 +9,7 @@ Reference Architecture: [`docs/EMBEDDABLE_WIDGET_ARCHITECTURE.md`](./EMBEDDABLE_
 | **Step 1** | Database Schema & Bot Helpers | `Done` | `src/lib/db/schema.sql`, `src/lib/db/index.ts`, `src/lib/db/bots.ts` |
 | **Step 2** | Owner Bot Management APIs (`GET/POST /api/bots`, `PATCH/DELETE /api/bots/[id]`) | `Done` | `src/lib/validation/bot.ts`, `src/app/api/bots/**` |
 | **Step 3** | Public Widget APIs (`GET /api/widget/[botKey]`, `POST /api/widget/chat`) | `Done` | `src/app/api/widget/[botKey]/route.ts`, `src/app/api/widget/chat/route.ts` |
-| **Step 4** | Embeddable Chat Page (`/embed/[botKey]`) + CSP `frame-ancestors` | `Pending` | `src/app/embed/[botKey]/page.tsx`, `next.config.ts` |
+| **Step 4** | Embeddable Chat Page (`/embed/[botKey]`) + CSP `frame-ancestors` | `Done` | `src/app/embed/[botKey]/page.tsx`, `src/components/widget/EmbedChatWidget.tsx`, `next.config.ts` |
 | **Step 5** | Universal Vanilla JS Loader (`public/widget.js`) | `Pending` | `public/widget.js` |
 | **Step 6** | Owner Dashboard "Embed Widget" Settings & Live Preview | `Pending` | `src/components/widget/**`, `src/components/chat/ChatShell.tsx` |
 | **Step 7** | Visitor Tracking, Analytics & Unanswered Questions | `Pending` | `widget_conversations`, `widget_messages`, analytics UI |
@@ -34,9 +34,9 @@ Reference Architecture: [`docs/EMBEDDABLE_WIDGET_ARCHITECTURE.md`](./EMBEDDABLE_
 - [x] Create `POST /api/widget/chat` with Origin/Referer whitelist check, IP rate limit (`checkRateLimit`), owner-scoped `searchSimilarChunks` across all owner PDFs (`documentId = undefined`), and `streamGeminiChat`
 
 ### Step 4: Embeddable Chat Page (`/embed/[botKey]`) & CSP Headers
-- [ ] Build compact light-themed widget UI at `src/app/embed/[botKey]/page.tsx`
-- [ ] Re-use `MarkdownContent` and `StreamingBubble` with `localStorage` persistence (`kl_widget_<botKey>`)
-- [ ] Configure `next.config.ts` headers so `/embed/:path*` allows `frame-ancestors *` while keeping app routes protected
+- [x] Build compact light-themed widget UI at `src/app/embed/[botKey]/page.tsx` (`EmbedChatWidget`)
+- [x] Re-use `MarkdownContent` and `StreamingBubble` with `localStorage` persistence (`kl_widget_<botKey>`)
+- [x] Configure `next.config.ts` headers so `/embed/:path*` allows `frame-ancestors *` while keeping app routes protected
 
 ### Step 5: Universal Loader Script (`public/widget.js`)
 - [ ] Create lightweight vanilla JS loader (`public/widget.js`) reading `data-bot`
