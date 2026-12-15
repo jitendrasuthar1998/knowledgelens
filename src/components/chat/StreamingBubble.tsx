@@ -17,7 +17,7 @@ export const StreamingBubble = React.memo(function StreamingBubble({
           className="flex-shrink-0 w-6 h-6 mt-0.5 rounded-md border border-zinc-200 bg-zinc-50 flex items-center justify-center text-[10px] font-semibold tracking-tight text-zinc-700"
           aria-hidden="true"
         >
-          KL
+          PC
         </div>
 
         <div className="flex-1 min-w-0 text-[15px] leading-relaxed text-zinc-800">

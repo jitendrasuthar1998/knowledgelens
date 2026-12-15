@@ -1,7 +1,7 @@
 import { GoogleGenAI } from "@google/genai";
 import type { ChatMessage, ChatResponseBody } from "@/types/chat";
 
-export const DEFAULT_SYSTEM_INSTRUCTION = `You are KnowledgeLens, an AI Document Intelligence Assistant.
+export const DEFAULT_SYSTEM_INSTRUCTION = `You are PDF Copilot, an AI Document Intelligence Assistant.
   Your goal is to assist users with clarity, precision, and accuracy.
 Keep responses concise, well - structured, and factual.
 If you are unsure of an answer, state that clearly rather than inventing facts.`;

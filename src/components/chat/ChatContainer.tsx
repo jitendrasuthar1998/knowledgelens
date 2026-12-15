@@ -153,7 +153,7 @@ export function ChatContainer({
                     )}
                   </>
                 ) : (
-                  "KnowledgeLens only answers questions grounded in your uploaded PDF documents."
+                  "PDF Copilot only answers questions grounded in your uploaded PDF documents."
                 )}
               </p>
             </div>

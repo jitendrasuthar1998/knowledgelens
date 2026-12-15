@@ -342,7 +342,7 @@ export function EmbedChatWidget({ botKey }: EmbedChatWidgetProps) {
               {widget.name}
             </h1>
             <p className="text-[11px] text-zinc-400">
-              {widget.isActive ? "Online · Powered by KnowledgeLens" : "Paused"}
+              {widget.isActive ? "Online · Powered by PDF Copilot" : "Paused"}
             </p>
           </div>
         </div>
@@ -389,9 +389,8 @@ export function EmbedChatWidget({ botKey }: EmbedChatWidgetProps) {
         {messages.map((msg) => (
           <div
             key={msg.id}
-            className={`flex ${
-              msg.role === "user" ? "justify-end" : "justify-start"
-            }`}
+            className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"
+              }`}
           >
             {msg.role === "user" ? (
               <div

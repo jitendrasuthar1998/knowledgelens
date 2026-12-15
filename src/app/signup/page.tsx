@@ -62,7 +62,7 @@ export default function SignupPage() {
             href="/"
             className="w-9 h-9 rounded-lg bg-zinc-900 flex items-center justify-center text-white text-xs font-semibold tracking-tight"
           >
-            KL
+            PC
           </Link>
           <h1 className="text-xl font-semibold tracking-tight text-zinc-900">
             Create an account

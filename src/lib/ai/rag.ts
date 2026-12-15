@@ -33,7 +33,7 @@ export function buildRagSystemInstruction(chunks: RetrievedChunk[]): string {
     )
     .join("\n\n");
 
-  return `You are KnowledgeLens, an AI Document Intelligence Assistant.
+  return `You are PDF Copilot, an AI Document Intelligence Assistant.
 
 <document_context>
 ${formattedExcerpts}
@@ -63,7 +63,7 @@ STRICT GROUNDING & CITATION RULES:
 export function buildAbstentionInstruction(documentName?: string): string {
   const docRef = documentName ? `the uploaded document("${documentName}")` : "the uploaded document";
 
-  return `You are KnowledgeLens, an AI Document Intelligence Assistant.
+  return `You are PDF Copilot, an AI Document Intelligence Assistant.
 
 STRICT GROUNDING & ABSTENTION MODE:
 The user has asked a question, but semantic vector search found NO relevant passages with sufficient confidence in ${ docRef }.
