@@ -28,51 +28,51 @@ const DEMO_TABS: Array<{
   sourceExcerpt: string;
   isAbstention?: boolean;
 }> = [
-  {
-    id: "cited",
-    label: "Cited Answer",
-    question: "What is the annual learning & home-office stipend?",
-    answerTitle: "Here is what the handbook states:",
-    bullets: [
-      "Employees receive up to $1,000 per year for home-office equipment.",
-      "An additional $750 annual learning budget covers courses, books, and conferences.",
-      "Receipts must be submitted within 30 days of purchase.",
-    ],
-    sourceDoc: "Employee_Handbook_2026.pdf",
-    sourcePage: 14,
-    sourceExcerpt:
-      "Section 4.2 — Benefits: Full-time employees are eligible for a $1,000 home-office setup stipend and $750/year for professional development...",
-  },
-  {
-    id: "abstention",
-    label: "Refuses to Guess",
-    question: "What is the company's stock ticker symbol on NASDAQ?",
-    answerTitle: "I couldn't find this in your document.",
-    bullets: [
-      "The uploaded PDF does not mention any stock ticker symbol or public listing details.",
-      "To avoid guessing, KnowledgeLens only answers when matching evidence is found in your files.",
-    ],
-    sourceDoc: "Employee_Handbook_2026.pdf",
-    sourcePage: 1,
-    sourceExcerpt:
-      "Confidence check: No passage in the document met the 50% relevance threshold, so the assistant safely abstained.",
-    isAbstention: true,
-  },
-  {
-    id: "source",
-    label: "Exact Page Proof",
-    question: "How many days of notice are required before parental leave?",
-    answerTitle: "Notice requirement:",
-    bullets: [
-      "Employees are asked to provide at least 30 days advance notice to HR and their manager.",
-      "Emergency or medical exceptions are handled case-by-case.",
-    ],
-    sourceDoc: "Employee_Handbook_2026.pdf",
-    sourcePage: 19,
-    sourceExcerpt:
-      "Section 6.1 — Parental Leave: Please notify your manager and People Ops at least 30 calendar days prior to your expected leave start date...",
-  },
-];
+    {
+      id: "cited",
+      label: "Cited Answer",
+      question: "What is the annual learning & home-office stipend?",
+      answerTitle: "Here is what the handbook states:",
+      bullets: [
+        "Employees receive up to $1,000 per year for home-office equipment.",
+        "An additional $750 annual learning budget covers courses, books, and conferences.",
+        "Receipts must be submitted within 30 days of purchase.",
+      ],
+      sourceDoc: "Employee_Handbook_2026.pdf",
+      sourcePage: 14,
+      sourceExcerpt:
+        "Section 4.2 — Benefits: Full-time employees are eligible for a $1,000 home-office setup stipend and $750/year for professional development...",
+    },
+    {
+      id: "abstention",
+      label: "Refuses to Guess",
+      question: "What is the company's stock ticker symbol on NASDAQ?",
+      answerTitle: "I couldn't find this in your document.",
+      bullets: [
+        "The uploaded PDF does not mention any stock ticker symbol or public listing details.",
+        "To avoid guessing, Pdf Copilot only answers when matching evidence is found in your files.",
+      ],
+      sourceDoc: "Employee_Handbook_2026.pdf",
+      sourcePage: 1,
+      sourceExcerpt:
+        "Confidence check: No passage in the document met the 50% relevance threshold, so the assistant safely abstained.",
+      isAbstention: true,
+    },
+    {
+      id: "source",
+      label: "Exact Page Proof",
+      question: "How many days of notice are required before parental leave?",
+      answerTitle: "Notice requirement:",
+      bullets: [
+        "Employees are asked to provide at least 30 days advance notice to HR and their manager.",
+        "Emergency or medical exceptions are handled case-by-case.",
+      ],
+      sourceDoc: "Employee_Handbook_2026.pdf",
+      sourcePage: 19,
+      sourceExcerpt:
+        "Section 6.1 — Parental Leave: Please notify your manager and People Ops at least 30 calendar days prior to your expected leave start date...",
+    },
+  ];
 
 const VALUE_CARDS = [
   {
@@ -178,7 +178,7 @@ export function LandingPage() {
               KL
             </div>
             <span className="font-semibold text-sm tracking-tight text-zinc-900">
-              KnowledgeLens
+              Pdf Copilot
             </span>
           </div>
 
@@ -227,7 +227,7 @@ export function LandingPage() {
             </h1>
 
             <p className="text-base sm:text-lg text-zinc-600 leading-relaxed max-w-2xl">
-              Upload any report, policy, or manual. KnowledgeLens reads it in seconds,
+              Upload any report, policy, or manual. Pdf Copilot reads it in seconds,
               answers in clear plain English, and shows the exact page behind every claim—never guessing.
             </p>
 
@@ -301,11 +301,10 @@ export function LandingPage() {
                     key={tab.id}
                     type="button"
                     onClick={() => setActiveTab(tab.id)}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-                      activeTab === tab.id
+                    className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${activeTab === tab.id
                         ? "bg-zinc-900 text-white"
                         : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200/70 hover:text-zinc-900"
-                    }`}
+                      }`}
                   >
                     {tab.label}
                   </button>
@@ -399,7 +398,7 @@ export function LandingPage() {
               Built for Trust, Not Just Demo Day
             </h2>
             <p className="text-sm text-zinc-500 max-w-2xl">
-              Most AI chat demos guess when they don&apos;t know. KnowledgeLens is engineered with strict accuracy and security checks.
+              Most AI chat demos guess when they don&apos;t know. Pdf Copilot is engineered with strict accuracy and security checks.
             </p>
           </div>
 
@@ -573,7 +572,7 @@ export function LandingPage() {
 
       <footer className="border-t border-zinc-200 py-6 px-4 sm:px-6">
         <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-zinc-400">
-          <span>KnowledgeLens — AI Document Intelligence</span>
+          <span>Pdf Copilot — AI Document Intelligence</span>
           <span>Ask questions across your PDFs with verifiable page citations</span>
         </div>
       </footer>

@@ -7,7 +7,7 @@
 
   var botKey = scriptEl.getAttribute("data-bot");
   if (!botKey) {
-    console.warn("[KnowledgeLens] Missing data-bot attribute on widget script.");
+    console.warn("[Pdf Copilot] Missing data-bot attribute on widget script.");
     return;
   }
 
@@ -32,7 +32,7 @@
   // Floating launcher button
   var launcher = document.createElement("button");
   launcher.type = "button";
-  launcher.setAttribute("aria-label", "Open KnowledgeLens chat assistant");
+  launcher.setAttribute("aria-label", "Open Pdf Copilot chat assistant");
   launcher.innerHTML = CHAT_ICON;
   launcher.style.cssText = [
     "position:fixed",
@@ -73,7 +73,7 @@
   ].join(";");
 
   var iframe = document.createElement("iframe");
-  iframe.title = "KnowledgeLens AI Assistant";
+  iframe.title = "Pdf Copilot AI Assistant";
   iframe.style.cssText = "width:100%;height:100%;border:0;display:block;";
   container.appendChild(iframe);
 
@@ -116,7 +116,7 @@
     } else {
       container.style.display = "none";
       launcher.innerHTML = CHAT_ICON;
-      launcher.setAttribute("aria-label", "Open KnowledgeLens chat assistant");
+      launcher.setAttribute("aria-label", "Open Pdf Copilot chat assistant");
     }
   }
 
