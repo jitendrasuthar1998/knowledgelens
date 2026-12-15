@@ -389,8 +389,9 @@ export function EmbedChatWidget({ botKey }: EmbedChatWidgetProps) {
         {messages.map((msg) => (
           <div
             key={msg.id}
-            className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"
-              }`}
+            className={`flex ${
+              msg.role === "user" ? "justify-end" : "justify-start"
+            }`}
           >
             {msg.role === "user" ? (
               <div

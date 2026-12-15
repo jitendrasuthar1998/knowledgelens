@@ -271,7 +271,7 @@ export function EmbedStudio({ user }: EmbedStudioProps) {
 
   const handleCopySnippet = async () => {
     if (!embedSnippet) return;
-    await navigator.clipboard.writeText(embedSnippet).catch(() => { });
+    await navigator.clipboard.writeText(embedSnippet).catch(() => {});
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -369,10 +369,11 @@ export function EmbedStudio({ user }: EmbedStudioProps) {
                 <button
                   type="button"
                   onClick={() => setActiveTab("knowledge")}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${activeTab === "knowledge"
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                    activeTab === "knowledge"
                       ? "bg-white text-zinc-900 shadow-2xs"
                       : "text-zinc-600 hover:text-zinc-900"
-                    }`}
+                  }`}
                 >
                   <FileText className="w-3.5 h-3.5" />
                   <span>Widget PDFs ({docs.length})</span>
@@ -380,10 +381,11 @@ export function EmbedStudio({ user }: EmbedStudioProps) {
                 <button
                   type="button"
                   onClick={() => setActiveTab("setup")}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${activeTab === "setup"
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                    activeTab === "setup"
                       ? "bg-white text-zinc-900 shadow-2xs"
                       : "text-zinc-600 hover:text-zinc-900"
-                    }`}
+                  }`}
                 >
                   <Code2 className="w-3.5 h-3.5" />
                   <span>Setup &amp; Preview</span>
@@ -394,10 +396,11 @@ export function EmbedStudio({ user }: EmbedStudioProps) {
                     setActiveTab("analytics");
                     if (bot) fetchAnalytics(bot.id);
                   }}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${activeTab === "analytics"
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                    activeTab === "analytics"
                       ? "bg-white text-zinc-900 shadow-2xs"
                       : "text-zinc-600 hover:text-zinc-900"
-                    }`}
+                  }`}
                 >
                   <BarChart3 className="w-3.5 h-3.5" />
                   <span>Analytics</span>
@@ -727,8 +730,9 @@ export function EmbedStudio({ user }: EmbedStudioProps) {
                         className="inline-flex items-center gap-1 text-xs text-zinc-500 hover:text-zinc-900 cursor-pointer"
                       >
                         <RefreshCw
-                          className={`w-3.5 h-3.5 ${isLoadingAnalytics ? "animate-spin" : ""
-                            }`}
+                          className={`w-3.5 h-3.5 ${
+                            isLoadingAnalytics ? "animate-spin" : ""
+                          }`}
                         />
                         <span>Refresh</span>
                       </button>

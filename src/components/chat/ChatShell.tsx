@@ -438,10 +438,11 @@ export function ChatShell({ initialUser, children }: ChatShellProps) {
 
             <button
               onClick={() => setIsDrawerOpen(true)}
-              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer min-w-0 max-w-[160px] sm:max-w-[200px] ${activeDocument
+              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer min-w-0 max-w-[160px] sm:max-w-[200px] ${
+                activeDocument
                   ? "bg-zinc-900 text-white hover:bg-zinc-800"
                   : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200/80"
-                }`}
+              }`}
               title={activeDocument?.name || "Manage documents"}
             >
               {activeDocument ? (
@@ -492,10 +493,11 @@ export function ChatShell({ initialUser, children }: ChatShellProps) {
 
         {/* Persistent Workspace Grid */}
         <div
-          className={`grid min-h-0 overflow-hidden ${isDesktopSidebarOpen
+          className={`grid min-h-0 overflow-hidden ${
+            isDesktopSidebarOpen
               ? "grid-cols-1 lg:grid-cols-[240px_1fr]"
               : "grid-cols-1"
-            }`}
+          }`}
         >
           <ConversationSidebar
             isDesktopOpen={isDesktopSidebarOpen}
